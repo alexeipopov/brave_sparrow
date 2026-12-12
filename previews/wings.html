@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Крыло Пузатого · Храбрый Воробей</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing: border-box }
+    :root { background: #103c3b; color: #fff5d9; font: 16px system-ui, sans-serif }
+    body { margin: 0; min-height: 100svh; display: grid; align-items: center }
+    main { width: min(1120px, 96%, max(720px, 145svh - 225px)); margin: 14px auto }
+    header, footer, nav { display: flex; align-items: center; gap: .55rem }
+    header { justify-content: space-between; margin-bottom: 14px }
+    h1 { margin: 0; font: bold clamp(24px, 3.2vw, 36px) Georgia, serif }
+    button { font: 650 15px system-ui, sans-serif; color: inherit; background: #235452; border: 0;
+      padding: 0 16px; border-radius: 12px; min-height: 44px; cursor: pointer; touch-action: manipulation }
+    button:hover { background: #326965 }
+    button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 3px }
+    button[aria-pressed=true], #play { color: #123f3e; background: #ffce73 }
+    #grid { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    #grid.single { grid-template-columns: 1fr }
+    #grid button { display: block; padding: 0; border-radius: 18px; overflow: hidden; aspect-ratio: 1.48; width: 100% }
+    #grid button:hover { outline: 2px solid #ffce73 }
+    #grid button[hidden] { display: none }
+    canvas { display: block; width: 100%; height: 100% }
+    footer { margin-top: 14px }
+    #play { min-width: 115px }
+    #rate { min-width: 65px }
+    input { accent-color: #ffce73; min-width: 0; flex: 1; height: 34px; margin: 0 8px; cursor: pointer }
+    @media (max-width: 745px) {
+      main { width: calc(100% - 20px) }
+      header { flex-wrap: wrap; margin-bottom: 10px }
+      nav { flex: 1 1 100% }
+      nav button { flex: 1 1 auto }
+      #grid { gap: 8px }
+      #grid button { border-radius: 12px; aspect-ratio: 1 }
+      #grid.single button { aspect-ratio: 1.1 }
+      #grid.combat button { aspect-ratio: 1.22 }
+      footer { flex-wrap: wrap; margin-top: 8px; justify-content: space-between }
+      input { order: -1; flex-basis: 100%; margin: 0 }
+      button { padding: 0 10px; font-size: 14px }
+      #play { min-width: 97px }
+    }
+    @media (max-height: 545px) and (orientation: landscape) {
+      main { margin: 5px auto; width: min(96%, 164svh - 162px) }
+      header { flex-wrap: nowrap; margin-bottom: 6px }
+      h1 { font-size: 19px }
+      nav { flex: none }
+      nav, footer, #grid { gap: 5px }
+      footer { flex-wrap: nowrap; margin-top: 6px }
+      input { order: 0; flex-basis: 20px }
+      button { padding: 0 9px; font-size: 13px; min-height: 36px }
+      #grid button, #grid.combat button { aspect-ratio: 1.67; border-radius: 11px }
+      #grid.single button, #grid.single.combat button { aspect-ratio: 1.67 }
+    }
+    @media (max-width: 700px) and (max-height: 355px) and (orientation: landscape) {
+      h1 { display: none }
+      nav { flex: 1 }
+      #play, #rate { min-width: 0 }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Крыло Пузатого</h1>
+      <nav aria-label="Ракурс">
+        <button id="solo" aria-pressed="true">Крупно</button>
+        <button id="combat" aria-pressed="false">В бою</button>
+        <button id="current" aria-pressed="false">Сейчас в игре</button>
+      </nav>
+    </header>
+    <div id="grid" aria-label="Нажмите на вариант, чтобы увеличить"></div>
+    <footer>
+      <button id="play">Пауза</button>
+      <button id="rate" aria-label="Замедлить вдвое" aria-pressed="false">1×</button>
+      <input id="time" type="range" min="0" max="3000" step="1" value="1050" aria-label="Кадр анимации">
+      <button id="hold">Стойка</button>
+      <button id="all" hidden>Все варианты</button>
+    </footer>
+  </main>
+  <script type="module" src="./wings.js"></script>
+</body>
+</html>

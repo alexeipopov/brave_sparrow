@@ -51,7 +51,11 @@ function pigeonLayers(image) {
 const vane = 'M0 -0.62 C0.32 -1.02 .65 -1.14 .949 -.36 Q1.049 -.02 .947 .41 C.84 .91 .38 1.12 0 .63Z';
 const light = 'M.12 -.53Q.59 -1.15 .947 -.16Q.69 -.74 .12 -.53Z';
 const barb = 'M.27 .03Q.71 -.13 .937 .06Q.71 -.024 .27 .12Z';
-const bands = [[0,'#72778c'],[.32,'#a2a3b6'],[.42,'#979bb0'],[.47,'#54586d'],[.55,'#363a50'],[.60,'#999aaf'],[.67,'#b6b5c5'],[.70,'#40455e'],[.95,'#626780'],[1,'#515770']];
+const coverts = [
+  ['M0 -1H.53 C.72 -.77 .74 .74 .58 .9L0 1Z', '#cac7d0', '#888a9d'],
+  ['M0 -1H.43 C.61 -.93 .63 .63 .49 .93L0 1Z', '#54596c', '#262d41'],
+  ['M0 -1H.29 C.49 -.93 .52 .8 .35 .93L0 1Z', '#c4c0ca', '#898c9f'],
+];
 function feather(c, x,y, angle, length, radius, outside) {
   c.save();
   c.translate(x,y); c.rotate(angle); c.scale(length,radius);
@@ -59,13 +63,14 @@ function feather(c, x,y, angle, length, radius, outside) {
     c.scale(1+7/length,1+7/radius);
     brush(c,vane,ink);
   } else {
-    const g=c.createLinearGradient(0,0,1,0);
-    for(const [p,color] of bands)g.addColorStop(p,color);
-    brush(c,vane,g);
-    brush(c,vane,gradient(c,0,-1,0,1,'#f8f6ff42','#474b5e0a','#18182777'));
-    brush(c,light,'#f9f4ed54');
-    brush(c,barb,'#131d3344');
-    brush(c,'M.57 .02L.77 .31L.74 .23L.95 .04Q.87 .64 .44 .81L.54 .61','#17183111');
+    brush(c,vane,gradient(c,0,-1,0,1,'#808497','#474c65','#31354a'),.016,'#252537');
+    c.clip(paths.get(vane));
+    brush(c,light,'#f9f4ed36');
+    brush(c,barb,'#131d3380');
+    brush(c,'M.64 .1L.77 .31L.74 .23L.95 .04Q.87 .64 .44 .81L.54 .61','#17183128');
+    for (const [d,top,base] of coverts) {
+      brush(c,d,gradient(c,.35,-.84,.5,.75,top,base),.008,'#16161da8');
+    }
   }
   c.restore();
 }
@@ -128,7 +133,7 @@ function forwardWing(c,art,lift,flash,far=false) {
   flight(c,[819,471],out,lift,true);
   if(!far) {
     // Swing the elbow towards the viewer before the tips pass the breast.
-    const turn=Math.PI*lift;
+    const turn=(Math.PI-.31)*lift;
     const width=1+.22*lift-.31*Math.sin(turn);
     cap(c,art,826-32*lift,536-30*lift,-turn-.05*lift,width,1.14+.15*lift,0);
   }
@@ -209,4 +214,3 @@ export function studies(art) {
     }
   };
 }
-
