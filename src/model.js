@@ -1,4 +1,4 @@
-import { WORLD, TUNING, ENEMIES } from './config.js';
+import { WORLD, TUNING, ENEMIES, FORMATIONS } from './config.js';
 
 export function waveCount(wave) {
   if (!Number.isSafeInteger(wave) || wave < 1) throw new RangeError('Wave must be a positive integer');
@@ -7,11 +7,12 @@ export function waveCount(wave) {
   return current;
 }
 
-export function createGame() {
+export function createGame(seed = 1) {
   return {
     phase: 'break', time: 0, wave: 1, completed: 0,
     previous: 2n, total: 3n, spawned: 0n, defeated: 0n, kills: 0n,
     breakLeft: 1.8, spawnTimer: 0.2, nextId: 1, enemies: [], events: [],
+    seed, formation: null, pendingFormation: null,
     player: { x: WORLD.width / 2, y: 0, vy: 0, dir: 1, hp: 3, cooldown: 0, attack: 0, invulnerable: 0, moving: false },
   };
 }
@@ -45,6 +46,8 @@ export function peck(game) {
     const ahead = (e.x - p.x) * p.dir;
     if (e.dead || ahead < -12 || ahead > TUNING.peckReach + (e.scale - 1) * 45 || p.y > 106 * e.scale) continue;
     e.hp--;
+    e.decoy = false;
+    e.follow = null;
     e.stun = 0.32;
     e.flash = 0.16;
     e.knockback = p.dir * (e.kind === 'boss' ? 190 : 340);
@@ -97,8 +100,22 @@ function updateEnemy(game, e, dt) {
   const delta = game.player.x - e.x;
   if (e.state === 'walk') {
     e.dir = Math.sign(delta) || e.dir;
+    // Keep the train in line until the leader attacks or the player jumps behind it.
+    if (e.follow) {
+      if (e.follow.hp <= 0 || e.follow.state !== 'walk' || e.follow.dir !== e.dir) e.follow = null;
+      else if ((e.follow.x - e.x) * e.dir < TUNING.trainSpacing) return;
+    }
+    if (e.decoy && Math.abs(delta) <= TUNING.feintRange) {
+      e.decoy = false;
+      e.state = 'feint'; e.timer = TUNING.feintDuration;
+      return;
+    }
     if (Math.abs(delta) > 118 * e.scale) e.x += e.dir * e.speed * dt;
     else { e.state = 'windup'; e.timer = e.windup; }
+  } else if (e.state === 'feint') {
+    e.x -= e.dir * TUNING.retreatSpeed * dt;
+    e.timer -= dt;
+    if (e.timer <= 0) e.state = 'walk';
   } else if (e.state === 'windup') {
     e.timer -= dt;
     if (e.timer <= 0) { e.state = 'charge'; e.timer = e.kind === 'boss' ? 0.55 : 0.3; }
@@ -113,17 +130,55 @@ function updateEnemy(game, e, dt) {
   }
 }
 
+function random(game) {
+  game.seed = (Math.imul(game.seed, 1664525) + 1013904223) >>> 0;
+  return game.seed / 2 ** 32;
+}
+
+function chooseFormation(game) {
+  if (game.wave === 2) return game.spawned === 0n ? 'pincers' : 'feint';
+  if (game.wave === 3 && game.spawned === 0n) return 'train';
+  // The Baron is followed by a group of three, filling all four slots.
+  if (game.wave % 5 === 0 && game.spawned === 1n) return random(game) < 0.5 ? 'train' : 'feint';
+  // Plan only the next group, even for enormous waves. Never leave a lone bird.
+  const remaining = game.total - game.spawned;
+  const possible = Object.keys(FORMATIONS).filter(name => {
+    const rest = remaining - BigInt(FORMATIONS[name].length);
+    return rest === 0n || rest >= 2n;
+  });
+  const fresh = possible.filter(name => name !== game.formation?.name);
+  const choices = fresh.length ? fresh : possible;
+  return choices[Math.floor(random(game) * choices.length)];
+}
+
 function spawnNext(game, dt) {
   game.spawnTimer -= dt;
-  if (game.spawned >= game.total || game.spawnTimer > 0 || game.enemies.filter(e => !e.dead).length >= TUNING.maxEnemies) return;
-  const index = game.spawned;
-  let kind = 'normal';
-  if (game.wave % 5 === 0 && index === 0n) kind = 'boss';
-  else if (game.wave >= 3 && index % 7n === 4n) kind = 'heavy';
-  else if (game.wave >= 2 && index % 4n === 2n) kind = 'quick';
-  spawnEnemy(game, kind, index % 2n === 0n ? 1 : -1);
+  if (game.spawned >= game.total || game.spawnTimer > 0) return;
+  const slots = TUNING.maxEnemies - game.enemies.filter(e => !e.dead).length;
+  if (slots <= 0) return;
+  if (game.wave === 1 || (game.wave % 5 === 0 && game.spawned === 0n)) {
+    spawnEnemy(game, game.wave === 1 ? 'normal' : 'boss', game.spawned % 2n === 0n ? 1 : -1);
+    game.spawned++;
+    game.spawnTimer = game.wave === 1 ? TUNING.spawnInterval : TUNING.formationGap;
+    return;
+  }
+  let group = game.formation;
+  if (!group || group.index === FORMATIONS[group.name].length) {
+    // Choose once, then wait for the whole group to fit before announcing it.
+    game.pendingFormation ??= chooseFormation(game);
+    if (slots < FORMATIONS[game.pendingFormation].length) return;
+    group = { name: game.pendingFormation, index: 0, side: random(game) < 0.5 ? -1 : 1, started: game.time };
+    game.formation = group;
+    game.pendingFormation = null;
+  }
+  const birds = FORMATIONS[group.name];
+  const member = birds[group.index++];
+  const enemy = spawnEnemy(game, member.kind, member.opposite ? -group.side : group.side);
+  if (member.speed) enemy.speed = member.speed;
+  if (member.decoy) enemy.decoy = true;
+  if (member.follow) enemy.follow = game.enemies.find(e => e.id === enemy.id - 1);
   game.spawned++;
-  game.spawnTimer = Math.max(0.7, TUNING.spawnInterval - game.wave * 0.04);
+  game.spawnTimer = birds[group.index]?.delay ?? TUNING.formationGap;
 }
 
 export function step(game, input, dt) {
@@ -158,6 +213,8 @@ export function step(game, input, dt) {
     game.wave++;
     [game.previous, game.total] = [game.total, game.previous + game.total];
     game.spawned = 0n; game.defeated = 0n;
+    game.formation = null;
+    game.pendingFormation = null;
     game.phase = 'break'; game.breakLeft = TUNING.rest; game.spawnTimer = 0.2;
     game.events.push({ type: 'clear', wave: game.completed });
   }

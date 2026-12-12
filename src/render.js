@@ -1,4 +1,4 @@
-import { WORLD } from './config.js';
+import { WORLD, TUNING } from './config.js';
 
 export async function loadArt() {
   const art = {};
@@ -63,7 +63,7 @@ export class Renderer {
     if (!count) return;
     const c = this.ctx;
     const x = left + (side < 0 ? 56 : this.viewWidth - 56);
-    const y = WORLD.ground - 198;
+    const y = WORLD.ground - 305;
     c.save();
     c.translate(x, y);
     c.fillStyle = '#174e48ef'; c.strokeStyle = '#ffdf95'; c.lineWidth = 3;
@@ -115,15 +115,20 @@ export class Renderer {
         if (!e.dead && e.x < left) before++;
         if (!e.dead && e.x > left + this.viewWidth) after++;
         const bob = e.state === 'walk' && !e.stun && !this.reducedMotion ? Math.abs(Math.sin(game.time * e.speed / 9 + e.id)) * 5 : 0;
+        const hop = e.state === 'feint' && !this.reducedMotion ? 32 * Math.sin(Math.PI * e.timer / TUNING.feintDuration) : 0;
         if (!e.dead) this.shadow(e.x, 0, 86 * e.scale);
         const angle = e.dead ? -0.35 : e.state === 'windup' ? -0.1 : e.state === 'charge' ? 0.16 : e.stun ? -0.15 : 0;
         const tint = e.flash > 0 ? 'brightness(1.7)' : e.kind === 'quick' ? 'hue-rotate(20deg) saturate(1.1)' : e.kind === 'boss' ? 'saturate(1.3) brightness(.85)' : '';
-        this.bird(this.art.pigeon, [303, 116, 942, 830], e.x, e.y + bob, 146 * e.scale, 129 * e.scale, e.dir, angle, e.dead ? Math.max(0, e.dead / 0.8) : 1, e.kind === 'heavy' ? 1.13 : 1, tint);
-        if (e.state === 'windup' && !e.dead && e.stun <= 0) {
-          c.fillStyle = '#ffe5a0'; c.strokeStyle = '#773822'; c.lineWidth = 4;
-          c.font = '900 31px Trebuchet MS'; c.textAlign = 'center';
-          c.strokeText('!', e.x, WORLD.ground - 144 * e.scale);
-          c.fillText('!', e.x, WORLD.ground - 144 * e.scale);
+        this.bird(this.art.pigeon, [303, 116, 942, 830], e.x, e.y + bob + hop, 146 * e.scale, 129 * e.scale, e.dir, angle, e.dead ? Math.max(0, e.dead / 0.8) : 1, e.kind === 'heavy' ? 1.13 : 1, tint);
+        if ((e.state === 'windup' || e.state === 'feint') && !e.dead && e.stun <= 0) {
+          const mark = e.state === 'feint' ? '?' : '!';
+          const x = Math.max(left + 18, Math.min(left + this.viewWidth - 18, e.x));
+          const y = WORLD.ground - 150 * e.scale - hop;
+          c.fillStyle = mark === '?' ? '#aef8ff' : '#ffe5a0';
+          c.strokeStyle = mark === '?' ? '#174449' : '#773822'; c.lineWidth = 6;
+          c.font = '900 42px Trebuchet MS, sans-serif'; c.textAlign = 'center';
+          c.strokeText(mark, x, y);
+          c.fillText(mark, x, y);
         }
         if (e.hp < e.maxHp && !e.dead) {
           const y = WORLD.ground - 138 * e.scale;

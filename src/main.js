@@ -2,6 +2,7 @@ import { createGame, step, parseRecord, bestRecord } from './model.js';
 import { Renderer, loadArt } from './render.js';
 import { createInput } from './input.js';
 import { Sound, MUSIC, COOS } from './audio.js';
+import { TUNING } from './config.js';
 
 const $ = id => document.getElementById(id);
 const sound = new Sound();
@@ -87,7 +88,7 @@ function start() {
   if (!ready) return;
   hideCommentary();
   sound.unlock();
-  game = createGame();
+  game = createGame(crypto.getRandomValues(new Uint32Array(1))[0]);
   renderer.particles.length = 0;
   sound.reset();
   lastHud = ''; announcement = '';
@@ -110,9 +111,15 @@ function gameOver() {
   show('over'); sound.play('over'); $('restart').focus({ preventScroll: true });
 }
 function hud() {
-  const key = `${game.player.hp}:${game.wave}:${game.defeated}:${game.kills}:${game.phase}`;
+  const group = game.formation;
+  const hint = group && game.time - group.started < TUNING.formationHint ? group.name : '';
+  const key = `${game.player.hp}:${game.wave}:${game.defeated}:${game.kills}:${game.phase}:${hint}:${group?.side}`;
   if (key !== lastHud) {
     lastHud = key;
+    $('maneuver').hidden = !hint;
+    if (hint === 'pincers') $('maneuver').textContent = '→ Клещи ←';
+    if (hint === 'train') $('maneuver').textContent = group.side < 0 ? 'Паровоз слева →' : '← Паровоз справа';
+    if (hint === 'feint') $('maneuver').textContent = 'Ложный заход';
     $('hearts').textContent = Array.from({ length: 3 }, (_, i) => i < game.player.hp ? '♥' : '♡').join(' ');
     $('hearts').setAttribute('aria-label', `Здоровье: ${game.player.hp} из 3`);
     $('wave').textContent = `ВОЛНА ${game.wave}`;
