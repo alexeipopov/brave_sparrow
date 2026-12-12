@@ -7,6 +7,7 @@ export const TUNING = {
   formationGap: 2.45, trainSpacing: 140, flockSpacing: 95,
   feintRange: 210, feintDuration: 0.58, retreatSpeed: 185,
   pincerWaitRange: 90, bowlContact: 116, bowlStun: 1.5, bowlRecoil: 420,
+  guardRange: 234, guardStop: 152, guardLift: 0.14, blockFlash: 0.18,
 };
 export const KITE = {
   firstDelay: 3.5, nextWaveDelay: 6.2, repeatDelay: 6, minDelay: 3.8, delayStep: 0.45,

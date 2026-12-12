@@ -29,6 +29,10 @@ export function spawnEnemy(game, kind, side = 1, speed = ENEMIES[kind].speed) {
     x: side > 0 ? WORLD.width + 80 : -80, dir: -side, y: 0,
     state: 'walk', timer: 0, stun: 0, knockback: 0, flash: 0, dead: 0, distance: 0,
   };
+  if (kind === 'heavy') {
+    enemy.wing = 0;
+    enemy.block = 0;
+  }
   game.enemies.push(enemy);
   return enemy;
 }
@@ -41,6 +45,12 @@ function defeat(game, enemy) {
   game.events.push({ type: 'defeat', x: enemy.x, y: enemy.y, kind: enemy.kind });
 }
 
+function guarding(e, playerX) {
+  if (e.kind !== 'heavy' || e.dead || e.stun > 0) return false;
+  return e.state === 'windup' || e.state === 'charge' ||
+    (e.state === 'walk' && Math.abs(e.x - playerX) <= TUNING.guardRange);
+}
+
 export function peck(game) {
   const p = game.player;
   if (p.cooldown > 0 || game.phase !== 'combat') return;
@@ -50,6 +60,11 @@ export function peck(game) {
   for (const e of game.enemies) {
     const ahead = (e.x - p.x) * p.dir;
     if (e.dead || ahead < -12 || ahead > TUNING.peckReach + (e.scale - 1) * 45 || p.y > 106 * e.scale) continue;
+    if (guarding(e, p.x) && (p.x - e.x) * e.dir >= 0) {
+      e.block = TUNING.blockFlash;
+      game.events.push({ type: 'block', x: e.x + e.dir * 80, y: 89 });
+      continue;
+    }
     e.hp--;
     e.decoy = false;
     e.follow = null;
@@ -84,7 +99,16 @@ function movePlayer(game, input, dt) {
   const direction = Number(!!input.right) - Number(!!input.left);
   const startX = p.x;
   if (direction) p.dir = direction;
-  p.x = Math.max(65, Math.min(WORLD.width - 65, p.x + direction * TUNING.speed * dt));
+  let stride = TUNING.speed * dt;
+  if (direction && !p.y && !input.jump) {
+    for (const e of game.enemies) {
+      const gap = (e.x - p.x) * direction;
+      if (e.dir === direction || gap < 0 || !guarding(e, p.x)) continue;
+      // Only stop forward movement. Backing away and jumping remain possible.
+      stride = Math.min(stride, Math.max(0, gap - TUNING.guardStop));
+    }
+  }
+  p.x = Math.max(65, Math.min(WORLD.width - 65, p.x + direction * stride));
   p.moving = p.x !== startX;
   p.distance = p.y === 0 && p.moving ? p.distance + Math.abs(p.x - startX) : 0;
   if (input.jump && p.y === 0) {
@@ -132,9 +156,11 @@ function updateEnemy(game, e, dt) {
       e.state = 'feint'; e.timer = TUNING.feintDuration;
       return;
     }
-    const reach = 118 * e.scale;
+    const reach = e.kind === 'heavy' ? TUNING.guardStop : 118 * e.scale;
     const room = walkingRoom(game, e);
-    if (Math.abs(delta) > reach || room < -1) {
+    // At the arena edge, show the raised wing before starting the windup.
+    const entering = e.kind === 'heavy' && (e.x < 0 || e.x > WORLD.width);
+    if (entering || Math.abs(delta) > reach || room < -1) {
       const stride = Math.max(-e.speed * dt, Math.min(e.speed * dt, room));
       e.x += e.dir * stride;
       e.distance += stride;
@@ -160,7 +186,9 @@ function updateEnemy(game, e, dt) {
   } else if (e.state === 'charge') {
     e.x += e.dir * e.charge * dt;
     e.timer -= dt;
-    if (Math.abs(game.player.x - e.x) < 67 * e.scale && game.player.y < 67 * e.scale) hurtPlayer(game, e.dir);
+    const gap = (game.player.x - e.x) * e.dir;
+    // The guarded lunge cannot hit a sparrow that has landed behind the wing.
+    if ((e.kind !== 'heavy' || gap >= 0) && Math.abs(gap) < 67 * e.scale && game.player.y < 67 * e.scale) hurtPlayer(game, e.dir);
     if (e.timer <= 0) { e.state = 'recover'; e.timer = e.recovery; }
   } else {
     e.timer -= dt;
@@ -297,6 +325,12 @@ export function step(game, input, dt) {
     }
   }
   game.enemies = game.enemies.filter(e => e.hp > 0 || e.dead > 0);
+  for (const e of game.enemies) {
+    if (e.kind !== 'heavy') continue;
+    e.block = Math.max(0, e.block - dt);
+    const lift = (guarding(e, game.player.x) ? 1 : -1) * dt / TUNING.guardLift;
+    e.wing = Math.max(0, Math.min(1, e.wing + lift));
+  }
   if (game.phase === 'combat' && game.defeated === game.total) {
     game.completed = game.wave;
     game.wave++;

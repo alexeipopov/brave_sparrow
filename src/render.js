@@ -33,7 +33,7 @@ export class Renderer {
   }
   effects(events) {
     for (const event of events) {
-      if (!['hit', 'defeat', 'hurt', 'jump', 'bowl'].includes(event.type)) continue;
+      if (!['hit', 'defeat', 'hurt', 'jump', 'bowl', 'block'].includes(event.type)) continue;
       if (event.type === 'hurt') this.shake = 0.18;
       const count = this.reducedMotion ? 3 : event.type === 'bowl' ? 16 : event.type === 'defeat' ? 12 : 7;
       for (let i = 0; i < count; i++) {
@@ -165,7 +165,7 @@ export class Renderer {
     for (const p of this.particles) {
       p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 360 * dt; p.angle += dt * 5;
       c.save(); c.translate(p.x, p.y); c.rotate(p.angle); c.globalAlpha = Math.max(0, p.life / p.max);
-      c.fillStyle = p.type === 'hurt' ? '#f47b64' : p.type === 'defeat' ? '#d5d9de' : '#fff0ad';
+      c.fillStyle = p.type === 'hurt' ? '#f47b64' : p.type === 'defeat' ? '#d5d9de' : p.type === 'block' ? '#aef8ff' : '#fff0ad';
       c.beginPath(); c.ellipse(0, 0, p.type === 'defeat' ? 8 : 5, 2.3, 0, 0, Math.PI * 2); c.fill(); c.restore();
     }
     this.particles = this.particles.filter(p => p.life > 0);

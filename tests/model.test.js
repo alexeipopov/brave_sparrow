@@ -132,6 +132,55 @@ test('two quick pigeons stay behind the train leader from either side', () => {
   }
 });
 
+test('the raised wing stops a frontal rush without cancelling the heavy pigeon’s lunge', () => {
+  for (const seed of [1, 1000]) {
+    const game = combat(3, seed);
+    for (let i = 0; i < 50; i++) step(game, {}, 1 / 60);
+    const heavy = game.enemies[0];
+    const rush = { left: heavy.dir > 0, right: heavy.dir < 0, attack: true };
+    for (let i = 0; i < 200 && game.player.hp === 3; i++) step(game, rush, 1 / 60);
+    assert.ok(game.events.filter(e => e.type === 'block').length >= 2);
+    assert.equal(heavy.hp, 4);
+    assert.equal(heavy.stun, 0);
+    assert.equal(heavy.state, 'charge');
+    assert.equal(game.player.hp, 2);
+    assert.ok((game.player.x - heavy.x) * heavy.dir > 0);
+  }
+});
+
+test('jumping through the guard allows a back peck during the same windup', () => {
+  for (const side of [-1, 1]) {
+    const game = createGame();
+    game.phase = 'combat'; game.spawnTimer = 60;
+    const heavy = spawnEnemy(game, 'heavy', side);
+    heavy.x = game.player.x + side * 150;
+    const forward = { left: side < 0, right: side > 0 };
+    for (let i = 0; i < 10; i++) step(game, forward, 1 / 60);
+    for (let i = 0; i < 40; i++) step(game, { ...forward, jump: i === 0 }, 1 / 60);
+    assert.equal(heavy.state, 'windup');
+    assert.ok((game.player.x - heavy.x) * side > 0);
+    step(game, { left: side > 0, right: side < 0, attack: true }, 1 / 60);
+    assert.equal(heavy.hp, 3);
+    assert.equal(heavy.state, 'recover');
+    assert.equal(game.player.hp, 3);
+  }
+});
+
+test('stepping back baits a miss and opens the front of the heavy pigeon', () => {
+  const game = createGame();
+  game.phase = 'combat'; game.spawnTimer = 60;
+  const heavy = spawnEnemy(game, 'heavy');
+  heavy.x = game.player.x + 150;
+  step(game, { attack: true }, 1 / 60);
+  assert.equal(heavy.hp, 4);
+  for (let i = 0; i < 80; i++) step(game, { left: i < 14 }, 1 / 60);
+  assert.equal(game.player.hp, 3);
+  assert.equal(heavy.state, 'recover');
+  step(game, { right: true, attack: true }, 1 / 60);
+  assert.equal(heavy.hp, 3);
+  assert.equal(game.events.filter(e => e.type === 'hit').length, 1);
+});
+
 test('seeded groups fit each wave exactly, including the Baron every fifth wave', () => {
   function run(seed) {
     const entries = [];
