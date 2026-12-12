@@ -89,15 +89,15 @@ function folded(c, art, x,y, angle, width,height, flash) {
 function flight(c, root, tips, lift, flip=false) {
   const feathers=[];
   const [rx,ry]=root;
-  const [top,bottom]=flip?[.1,.2]:[.17,.29];
   for(let i=0;i<tips.length;i++){
     const [tx,ty,r]=tips[i], t=i/(tips.length-1);
     const x=rx-70*t, y=ry+128*t;
     const spread=lift+(lift*(1-lift))*(.48-.8*t);
     const end=Math.atan2(ty-y,tx-x);
-    const foldedAngle=Math.PI-top-bottom*t;
-    const angle = flip ? end : foldedAngle+((end<0?end+cycle:end)-foldedAngle)*spread;
-    const length= Math.hypot(tx-x,ty-y)*spread + (458-153*t)*(1-spread);
+    const foldedAngle=Math.PI-.17-.29*t;
+    const angle=foldedAngle+((!flip && end<0?end+cycle:end)-foldedAngle)*spread;
+    const shorten=flip ? 1-.64*Math.sin(Math.PI*lift) : 1;
+    const length= (Math.hypot(tx-x,ty-y)*spread + (458-153*t)*(1-spread))*shorten;
     feathers.push([x,y,angle,length,35+(r-35)*lift]);
   }
   row(c,feathers);
@@ -123,20 +123,15 @@ function highWing(c,art,lift,flash) {
   c.restore();
 }
 function forwardWing(c,art,lift,flash,far=false) {
-  const opening=smooth(lift);
-  if(!far && opening<.94){
-    c.save();
-    c.translate(824-65*lift,536);
-    c.scale(1-.96*opening,1-.6*opening);
-    c.translate(-826,-536);
-    c.drawImage(art.wing,0,0);
-    c.restore();
-  }
   c.save();
-  c.translate(762-52*flash,505);
-  c.scale(.01+opening*.99,.03+opening*.97);c.translate(-762,-505);
-  flight(c,[819,471],out,1,true);
-  if(!far)cap(c,art,794,536,-.05,-1.27,1.27,0);
+  c.translate(-52*flash,far?0:90*lift);
+  flight(c,[819,471],out,lift,true);
+  if(!far) {
+    // Swing the elbow towards the viewer before the tips pass the breast.
+    const turn=Math.PI*lift;
+    const width=1+.22*lift-.31*Math.sin(turn);
+    cap(c,art,826-32*lift,536-30*lift,-turn-.05*lift,width,1.14+.15*lift,0);
+  }
   c.restore();
 }
 function wrap(c,art,lift,flash) {
