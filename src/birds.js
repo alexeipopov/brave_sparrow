@@ -60,7 +60,8 @@ function makePigeon(image) {
     const sx = 146 / 942 * e.scale * (e.kind === 'heavy' ? 1.13 : 1);
     const sy = 129 / 830 * e.scale;
     const walk = !reduced && e.state === 'walk' && !e.stun && !e.dead;
-    const phase = walk ? (e.distance / (380 * sx) + e.id * 0.37) % 1 : 0;
+    const cycles = walk ? e.distance / (380 * sx) + e.id * 0.37 : 0;
+    const phase = cycles - Math.floor(cycles);
     const beat = phase * 2 % 1;
     const hop = e.state === 'feint' && !reduced ? Math.sin(Math.PI * e.timer / TUNING.feintDuration) : 0;
     const dizzy = e.state === 'dizzy';

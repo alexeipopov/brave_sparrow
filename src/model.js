@@ -1,8 +1,10 @@
-import { WORLD, TUNING, ENEMIES, FORMATIONS } from './config.js';
+import { WORLD, TUNING, ENEMIES, FORMATIONS, KITE } from './config.js';
+
+const firstWave = { previous: 4n, total: 6n };
 
 export function waveCount(wave) {
   if (!Number.isSafeInteger(wave) || wave < 1) throw new RangeError('Wave must be a positive integer');
-  let previous = 2n, current = 3n;
+  let { previous, total: current } = firstWave;
   for (let i = 1; i < wave; i++) [previous, current] = [current, previous + current];
   return current;
 }
@@ -10,18 +12,20 @@ export function waveCount(wave) {
 export function createGame(seed = 1) {
   return {
     phase: 'break', time: 0, wave: 1, completed: 0,
-    previous: 2n, total: 3n, spawned: 0n, defeated: 0n, kills: 0n,
+    ...firstWave, spawned: 0n, defeated: 0n, kills: 0n,
     breakLeft: 1.8, spawnTimer: 0.2, nextId: 1, enemies: [], events: [],
-    seed, formation: null, pendingFormation: null, bowling: null,
+    seed, formation: null, pendingFormation: null,
+    kite: null, kiteTimer: KITE.firstDelay,
     player: { x: WORLD.width / 2, y: 0, vy: 0, dir: 1, hp: 3, cooldown: 0, attack: 0, invulnerable: 0,
       moving: false, distance: 0, landedAt: -1 },
   };
 }
 
-export function spawnEnemy(game, kind, side = 1) {
+export function spawnEnemy(game, kind, side = 1, speed = ENEMIES[kind].speed) {
   const stats = ENEMIES[kind];
   const enemy = {
     ...stats, kind, id: game.nextId++, maxHp: stats.hp,
+    speed: speed * TUNING.walkMultiplier, charge: stats.charge * TUNING.chargeMultiplier,
     x: side > 0 ? WORLD.width + 80 : -80, dir: -side, y: 0,
     state: 'walk', timer: 0, stun: 0, knockback: 0, flash: 0, dead: 0, distance: 0,
   };
@@ -97,6 +101,20 @@ function movePlayer(game, input, dt) {
   if (input.attack) peck(game);
 }
 
+// Space to the next pigeon on this side of the sparrow. A charge may pass
+// through the flock, but the next row should not pile up on a resting bird.
+function walkingRoom(game, e) {
+  let room = Infinity;
+  for (const other of game.enemies) {
+    if (other === e || other.dead || (game.player.x - other.x) * e.dir < 0) continue;
+    const ahead = (other.x - e.x) * e.dir;
+    if (ahead < 0 || (ahead === 0 && other.id > e.id)) continue;
+    const spacing = other === e.follow ? TUNING.trainSpacing : TUNING.flockSpacing * (e.scale + other.scale) / 2;
+    room = Math.min(room, ahead - spacing);
+  }
+  return room;
+}
+
 function updateEnemy(game, e, dt) {
   e.flash = Math.max(0, e.flash - dt);
   if (e.dead) { e.dead -= dt; e.y += 260 * dt; e.x += e.dir * 130 * dt; return; }
@@ -108,18 +126,16 @@ function updateEnemy(game, e, dt) {
   if (e.state === 'walk') {
     e.dir = Math.sign(delta) || e.dir;
     // Keep the train in line until the leader attacks or the player jumps behind it.
-    let stride = e.speed * dt;
-    if (e.follow) {
-      if (e.follow.hp <= 0 || e.follow.state !== 'walk' || e.follow.dir !== e.dir) e.follow = null;
-      else stride = Math.min(stride, Math.max(0, (e.follow.x - e.x) * e.dir - TUNING.trainSpacing));
-    }
+    if (e.follow && (e.follow.hp <= 0 || e.follow.state !== 'walk' || e.follow.dir !== e.dir)) e.follow = null;
     if (e.decoy && Math.abs(delta) <= TUNING.feintRange) {
       e.decoy = false;
       e.state = 'feint'; e.timer = TUNING.feintDuration;
       return;
     }
     const reach = 118 * e.scale;
-    if (Math.abs(delta) > reach) {
+    const room = walkingRoom(game, e);
+    if (Math.abs(delta) > reach || room < -1) {
+      const stride = Math.max(-e.speed * dt, Math.min(e.speed * dt, room));
       e.x += e.dir * stride;
       e.distance += stride;
     }
@@ -129,13 +145,13 @@ function updateEnemy(game, e, dt) {
         const partner = game.enemies.find(other => other !== e && other.pincer === e.pincer && !other.dead);
         if (partner?.state === 'walk' && !partner.stun) {
           const gap = (partner.x - game.player.x) * e.dir - reach;
-          if (gap > 0 && gap <= TUNING.pincerWaitRange) return;
+          if (gap > 0 && gap <= TUNING.pincerWaitRange && walkingRoom(game, partner) >= gap) return;
         }
       }
       e.state = 'windup'; e.timer = e.windup;
     }
   } else if (e.state === 'feint') {
-    e.x -= e.dir * TUNING.retreatSpeed * dt;
+    e.x -= e.dir * TUNING.retreatSpeed * TUNING.walkMultiplier * dt;
     e.timer -= dt;
     if (e.timer <= 0) e.state = 'walk';
   } else if (e.state === 'windup') {
@@ -167,10 +183,38 @@ function bowl(game) {
         e.knockback = -e.dir * TUNING.bowlRecoil;
       }
       const x = (left.x + right.x) / 2;
-      game.bowling = { x, time: game.time };
       game.events.push({ type: 'bowl', x, y: 92 });
       break;
     }
+  }
+}
+
+function updateKite(game, dt) {
+  const p = game.player;
+  if (!game.kite) {
+    game.kiteTimer -= dt;
+    if (game.kiteTimer > 0) return;
+    // Lock the shadow to the ground. Approach from inside the arena, even at the edges.
+    game.kite = { x: p.x, dir: p.x < WORLD.width / 2 ? -1 : 1, age: 0, y: KITE.height, hit: false };
+    game.events.push({ type: 'kite' });
+    return;
+  }
+  const k = game.kite;
+  k.age += dt;
+  const diveTime = k.age - KITE.approach;
+  if (diveTime < 0) return;
+  if (diveTime < dt) game.events.push({ type: 'swoop' });
+  if (diveTime <= KITE.dive) {
+    // The renderer uses the same talon height as the collision check.
+    const t = diveTime / KITE.dive;
+    k.y = KITE.height - (KITE.height - KITE.clearance) * t * t * (3 - 2 * t);
+    if (!k.hit && Math.abs(p.x - k.x) <= KITE.radius && k.y <= p.y + 84 && k.y >= p.y - 20) {
+      k.hit = true;
+      hurtPlayer(game, Math.sign(p.x - k.x) || k.dir);
+    }
+  } else if (diveTime >= KITE.dive + KITE.ascent) {
+    game.kite = null;
+    game.kiteTimer = Math.max(KITE.minDelay, KITE.repeatDelay - (game.wave - 1) * KITE.delayStep);
   }
 }
 
@@ -180,9 +224,9 @@ function random(game) {
 }
 
 function chooseFormation(game) {
-  if (game.wave === 2) return game.spawned === 0n ? 'pincers' : 'feint';
+  if (game.wave === 2) return game.spawned % 5n === 0n ? 'pincers' : 'feint';
   if (game.wave === 3 && game.spawned === 0n) return 'train';
-  // The Baron is followed by a group of three, filling all four slots.
+  // The Baron is followed by a group of three.
   if (game.wave % 5 === 0 && game.spawned === 1n) return random(game) < 0.5 ? 'train' : 'feint';
   // Plan only the next group, even for enormous waves. Never leave a lone bird.
   const remaining = game.total - game.spawned;
@@ -208,18 +252,17 @@ function spawnNext(game, dt) {
   }
   let group = game.formation;
   if (!group || group.index === FORMATIONS[group.name].length) {
-    // Choose once, then wait for the whole group to fit before announcing it.
+    // Choose once, then wait for the whole group to fit.
     game.pendingFormation ??= chooseFormation(game);
     if (slots < FORMATIONS[game.pendingFormation].length) return;
-    group = { name: game.pendingFormation, index: 0, side: random(game) < 0.5 ? -1 : 1, started: game.time };
+    group = { name: game.pendingFormation, index: 0, side: random(game) < 0.5 ? -1 : 1 };
     game.formation = group;
     game.pendingFormation = null;
   }
   const birds = FORMATIONS[group.name];
   const member = birds[group.index++];
-  const enemy = spawnEnemy(game, member.kind, member.opposite ? -group.side : group.side);
+  const enemy = spawnEnemy(game, member.kind, member.opposite ? -group.side : group.side, member.speed);
   if (group.name === 'pincers') enemy.pincer = group;
-  if (member.speed) enemy.speed = member.speed;
   if (member.decoy) enemy.decoy = true;
   if (member.follow) enemy.follow = game.enemies.find(e => e.id === enemy.id - 1);
   game.spawned++;
@@ -261,9 +304,11 @@ export function step(game, input, dt) {
     game.spawned = 0n; game.defeated = 0n;
     game.formation = null;
     game.pendingFormation = null;
+    game.kite = null;
+    game.kiteTimer = KITE.nextWaveDelay;
     game.phase = 'break'; game.breakLeft = TUNING.rest; game.spawnTimer = 0.2;
     game.events.push({ type: 'clear', wave: game.completed });
-  }
+  } else if (game.phase === 'combat') updateKite(game, dt);
 }
 
 export function parseRecord(raw) {

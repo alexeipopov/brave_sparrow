@@ -2,7 +2,6 @@ import { createGame, step, parseRecord, bestRecord } from './model.js';
 import { Renderer, loadArt } from './render.js';
 import { createInput } from './input.js';
 import { Sound, MUSIC, COOS } from './audio.js';
-import { TUNING } from './config.js';
 
 const $ = id => document.getElementById(id);
 const sound = new Sound();
@@ -110,22 +109,9 @@ function gameOver() {
   show('over'); sound.play('over'); $('restart').focus({ preventScroll: true });
 }
 function hud() {
-  const group = game.formation;
-  let hint = group && game.time - group.started < TUNING.formationHint ? group.name : '';
-  const windingUp = e => e.pincer && e.state === 'windup' && e.timer <= 0.43 && !e.stun && !e.dead;
-  if (game.enemies.some(e => windingUp(e) && game.enemies.some(other =>
-    windingUp(other) && other.pincer === e.pincer && other.dir !== e.dir))) hint = 'jump';
-  if (game.bowling && game.time - game.bowling.time < 1.15 && game.phase === 'combat') hint = 'bowl';
-  const key = `${game.player.hp}:${game.wave}:${game.defeated}:${game.kills}:${game.phase}:${hint}:${group?.side}`;
+  const key = `${game.player.hp}:${game.wave}:${game.defeated}:${game.kills}`;
   if (key !== lastHud) {
     lastHud = key;
-    $('maneuver').hidden = !hint;
-    $('maneuver').classList.toggle('highlight', hint === 'jump' || hint === 'bowl');
-    if (hint === 'jump') $('maneuver').textContent = '↑ Прыгай!';
-    if (hint === 'bowl') $('maneuver').textContent = '✦ Боулинг! ✦';
-    if (hint === 'pincers') $('maneuver').textContent = '→ Клещи ←';
-    if (hint === 'train') $('maneuver').textContent = group.side < 0 ? 'Паровоз слева →' : '← Паровоз справа';
-    if (hint === 'feint') $('maneuver').textContent = 'Ложный заход';
     $('hearts').textContent = Array.from({ length: 3 }, (_, i) => i < game.player.hp ? '♥' : '♡').join(' ');
     $('hearts').setAttribute('aria-label', `Здоровье: ${game.player.hp} из 3`);
     $('wave').textContent = `ВОЛНА ${game.wave}`;
@@ -135,7 +121,8 @@ function hud() {
   }
   if (game.phase === 'break') {
     const title = game.wave === 1 ? 'За свою скамейку!' : `Волна ${game.wave - 1} отбита!`;
-    const caption = `Волна ${game.wave} · ${count(game.total)} голубей · ${Math.max(1, Math.ceil(game.breakLeft))}`;
+    const few = [2n, 4n].includes(game.total % 10n) && game.total / 10n % 10n !== 1n;
+    const caption = `Волна ${game.wave} · ${count(game.total)} ${few ? 'голубя' : 'голубей'} · ${Math.max(1, Math.ceil(game.breakLeft))}`;
     if (announcement !== caption) {
       $('announcement').querySelector('strong').textContent = title;
       $('announcement').querySelector('span').textContent = caption;

@@ -1,5 +1,6 @@
 import { WORLD } from './config.js';
 import { rigBirds } from './birds.js';
+import { drawKite, kiteShadow } from './kite.js';
 
 export async function loadArt() {
   const art = {};
@@ -114,6 +115,7 @@ export class Renderer {
       this.birds.sparrow(c, game.player, game.time, this.reducedMotion, true);
     } else {
       c.setTransform(scale, 0, 0, scale, (shake - left) * scale, (parkScale - scale) * WORLD.ground);
+      if (game.kite) kiteShadow(c, game.kite);
       let before = 0, after = 0;
       for (const e of game.enemies) {
         if (!e.dead && e.x < left) before++;
@@ -146,6 +148,7 @@ export class Renderer {
       }
       const p = game.player;
       this.shadow(p.x, p.y, 93);
+      if (game.kite) drawKite(c, game.kite, WORLD.ground * parkScale / scale + 100, this.reducedMotion);
       c.save();
       if (p.invulnerable > 0 && Math.floor(game.time * 14) % 2 === 0) c.globalAlpha = 0.45;
       this.birds.sparrow(c, p, game.time, this.reducedMotion, false);

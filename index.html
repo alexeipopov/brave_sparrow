@@ -11,13 +11,12 @@
 </head>
 <body>
   <main id="game" aria-label="Игра Храбрый Воробей">
-    <canvas id="scene" aria-label="Воробей и голуби на дорожке Преображенского парка"></canvas>
+    <canvas id="scene" aria-label="Воробей защищает скамейку от голубей и уклоняется от налётов коршуна"></canvas>
     <div class="vignette" aria-hidden="true"></div>
     <header id="hud" hidden>
       <div class="health"><span id="hearts" aria-label="Здоровье: 3 из 3">♥ ♥ ♥</span><span class="health-caption">ХРАБРОСТИ ХВАТИТ</span></div>
       <div class="wave-card">
-        <span id="wave">ВОЛНА 1</span><div class="wave-track"><i id="progress"></i></div><small id="remaining">3 голубя</small>
-        <div id="maneuver" role="status" hidden></div>
+        <span id="wave">ВОЛНА 1</span><div class="wave-track"><i id="progress"></i></div><small id="remaining"></small>
       </div>
       <div class="hud-right">
         <span class="score" title="Побеждено голубей"><span aria-hidden="true">✦</span> <b id="score">0</b></span>
