@@ -25,6 +25,8 @@ export class Renderer {
     const scale = Math.min(devicePixelRatio || 1, 2);
     this.canvas.width = Math.round(this.canvas.clientWidth * scale);
     this.canvas.height = Math.round(this.canvas.clientHeight * scale);
+    const aspect = this.canvas.width / Math.max(1, this.canvas.height);
+    this.viewWidth = Math.max(760, Math.min(1, aspect) * WORLD.width);
   }
   effects(events) {
     for (const event of events) {
@@ -57,13 +59,41 @@ export class Renderer {
     c.fillStyle = `rgba(39,40,21,${Math.max(0.04, 0.23 - y / 800)})`;
     c.beginPath(); c.ellipse(x, WORLD.ground - 2, width / 2, 8, 0, 0, Math.PI * 2); c.fill();
   }
+  edgeCount(count, side, left) {
+    if (!count) return;
+    const c = this.ctx;
+    const x = left + (side < 0 ? 56 : this.viewWidth - 56);
+    const y = WORLD.ground - 198;
+    c.save();
+    c.translate(x, y);
+    c.fillStyle = '#174e48ef'; c.strokeStyle = '#ffdf95'; c.lineWidth = 3;
+    c.beginPath(); c.roundRect(-41, -26, 82, 52, 26); c.fill(); c.stroke();
+    c.fillStyle = '#fff0ce'; c.font = 'bold 34px sans-serif'; c.textAlign = 'center';
+    c.fillText(count, -side * 10, 12);
+    c.lineWidth = 6; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(side * 16, -11); c.lineTo(side * 27, 0); c.lineTo(side * 16, 11); c.stroke();
+    c.restore();
+  }
   draw(game, dt, menu = false) {
     const c = this.ctx;
-    c.setTransform(this.canvas.width / WORLD.width, 0, 0, this.canvas.height / WORLD.height, 0, 0);
-    c.clearRect(0, 0, WORLD.width, WORLD.height);
+    const { width, height } = this.canvas;
+    const portrait = height >= width;
+    const parkScale = height / WORLD.height;
+    const scale = width / this.viewWidth;
+    // Keep the entire arena in landscape. A narrower camera leaves room to see
+    // an attack even when the sparrow is backed up against the edge.
+    const travel = (WORLD.width - this.viewWidth) / 2;
+    const limit = travel + Math.min(56, travel);
+    const offset = menu ? 0 : Math.max(-limit, Math.min(limit, game.player.x - WORLD.width / 2));
+    const left = travel + offset;
+    const parkShift = (portrait ? 200 * parkScale : 0) + offset * scale;
+    const crop = (WORLD.width * parkScale - width) / 2;
     c.save();
+    c.clearRect(0, 0, width, height);
+    c.setTransform(parkScale, 0, 0, parkScale, -crop - Math.min(crop, parkShift), 0);
     this.shake = Math.max(0, this.shake - dt);
-    if (this.shake && !this.reducedMotion) c.translate(Math.sin(game.time * 95) * this.shake * 18, 0);
+    const shake = this.reducedMotion ? 0 : Math.sin(game.time * 95) * this.shake * 18;
+    c.translate(shake, 0);
     c.drawImage(this.art.park, 0, 0, WORLD.width, WORLD.height);
     // Small light ripples animate the painted pond without moving its shoreline.
     c.strokeStyle = 'rgba(255,248,211,0.23)'; c.lineWidth = 1.3;
@@ -74,10 +104,16 @@ export class Renderer {
     }
     if (menu) {
       const bob = this.reducedMotion ? 0 : Math.sin(game.time * 2) * 3;
-      this.shadow(940, 0, 200);
-      this.bird(this.art.sparrow, [320, 104, 1118, 683], 940, bob, 326, 200, -1);
+      const size = Math.min(parkScale, width * (portrait ? 0.75 : 0.35) / 326);
+      c.setTransform(size, 0, 0, size, width * (portrait ? 0.5 : 0.735), (parkScale - size) * WORLD.ground);
+      this.shadow(0, 0, 200);
+      this.bird(this.art.sparrow, [320, 104, 1118, 683], 0, bob, 326, 200, -1);
     } else {
+      c.setTransform(scale, 0, 0, scale, (shake - left) * scale, (parkScale - scale) * WORLD.ground);
+      let before = 0, after = 0;
       for (const e of game.enemies) {
+        if (!e.dead && e.x < left) before++;
+        if (!e.dead && e.x > left + this.viewWidth) after++;
         const bob = e.state === 'walk' && !e.stun && !this.reducedMotion ? Math.abs(Math.sin(game.time * e.speed / 9 + e.id)) * 5 : 0;
         if (!e.dead) this.shadow(e.x, 0, 86 * e.scale);
         const angle = e.dead ? -0.35 : e.state === 'windup' ? -0.1 : e.state === 'charge' ? 0.16 : e.stun ? -0.15 : 0;
@@ -104,6 +140,10 @@ export class Renderer {
       if (p.attack > 0) {
         c.strokeStyle = `rgba(255,243,185,${p.attack / 0.18})`; c.lineWidth = 5;
         c.beginPath(); c.ellipse(p.x + p.dir * 91, WORLD.ground - p.y - 67, 22, 13, -0.4 * p.dir, -1.2, 1.2); c.stroke();
+      }
+      if (this.viewWidth < WORLD.width) {
+        this.edgeCount(before, -1, left);
+        this.edgeCount(after, 1, left);
       }
     }
     for (const p of this.particles) {

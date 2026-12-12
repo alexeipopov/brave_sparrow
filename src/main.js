@@ -10,7 +10,6 @@ let game = createGame(), screen = 'menu', renderer, ready = false;
 let record;
 try { record = parseRecord(localStorage.getItem('brave-sparrow-record')); } catch { record = parseRecord(null); }
 const input = createInput(() => { if (!$('audio-settings').open) screen === 'playing' ? pause() : screen === 'paused' && resume(); });
-const portrait = matchMedia('(orientation: portrait)');
 const count = value => value.toLocaleString('ru-RU');
 let lastHud = '', announcement = '', lastSave = '';
 let musicPreview = false, previewRequest = 0;
@@ -85,7 +84,7 @@ function show(next) {
   if (next === 'menu') { hideCommentary(); recordLabel(); }
 }
 function start() {
-  if (!ready || portrait.matches) return;
+  if (!ready) return;
   hideCommentary();
   sound.unlock();
   game = createGame();
@@ -98,7 +97,7 @@ function start() {
 }
 function pause() { if (screen === 'playing') { show('paused'); $('resume').focus({ preventScroll: true }); } }
 function resume() {
-  if (screen !== 'paused' || portrait.matches || document.hidden) return;
+  if (screen !== 'paused' || document.hidden) return;
   sound.unlock(); show('playing'); document.activeElement?.blur();
 }
 function home() { updateRecord(); show('menu'); $('start').focus({ preventScroll: true }); }
@@ -161,7 +160,10 @@ window.addEventListener('keydown', () => { if (screen === 'playing') sound.unloc
 function interruptAudio() { pause(); if ($('audio-settings').open) stopPreview(); }
 window.addEventListener('blur', interruptAudio);
 document.addEventListener('visibilitychange', () => { if (document.hidden) interruptAudio(); });
-portrait.addEventListener('change', () => { if (portrait.matches) { interruptAudio(); $('audio-settings').close(); } });
+matchMedia('(orientation: portrait)').addEventListener('change', () => {
+  interruptAudio();
+  $('audio-settings').close();
+});
 new ResizeObserver(() => renderer?.resize()).observe($('game'));
 recordLabel();
 
