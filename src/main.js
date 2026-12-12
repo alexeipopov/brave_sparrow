@@ -10,7 +10,6 @@ let game = createGame(), screen = 'menu', renderer, ready = false;
 let record;
 try { record = parseRecord(localStorage.getItem('brave-sparrow-record')); } catch { record = parseRecord(null); }
 const input = createInput(() => { if (!$('audio-settings').open) screen === 'playing' ? pause() : screen === 'paused' && resume(); });
-const portrait = matchMedia('(orientation: portrait)');
 const count = value => value.toLocaleString('ru-RU');
 let lastHud = '', announcement = '', lastSave = '';
 let musicPreview = false, previewRequest = 0;
@@ -52,7 +51,6 @@ function stopPreview() { previewRequest++; musicPreview = false; sound.setPlayin
 function openAudio() { audioLabels(); $('audio-settings').showModal(); }
 function toggleSound() {
   sound.unlock(); const enabled = sound.toggle();
-  $('sound').textContent = enabled ? '♫' : '♪̸';
   $('sound').setAttribute('aria-label', enabled ? 'Выключить звук' : 'Включить звук');
   $('sound').setAttribute('aria-pressed', String(enabled));
 }
@@ -85,10 +83,10 @@ function show(next) {
   if (next === 'menu') { hideCommentary(); recordLabel(); }
 }
 function start() {
-  if (!ready || portrait.matches) return;
+  if (!ready) return;
   hideCommentary();
   sound.unlock();
-  game = createGame();
+  game = createGame(crypto.getRandomValues(new Uint32Array(1))[0]);
   renderer.particles.length = 0;
   sound.reset();
   lastHud = ''; announcement = '';
@@ -98,7 +96,7 @@ function start() {
 }
 function pause() { if (screen === 'playing') { show('paused'); $('resume').focus({ preventScroll: true }); } }
 function resume() {
-  if (screen !== 'paused' || portrait.matches || document.hidden) return;
+  if (screen !== 'paused' || document.hidden) return;
   sound.unlock(); show('playing'); document.activeElement?.blur();
 }
 function home() { updateRecord(); show('menu'); $('start').focus({ preventScroll: true }); }
@@ -111,7 +109,7 @@ function gameOver() {
   show('over'); sound.play('over'); $('restart').focus({ preventScroll: true });
 }
 function hud() {
-  const key = `${game.player.hp}:${game.wave}:${game.defeated}:${game.kills}:${game.phase}`;
+  const key = `${game.player.hp}:${game.wave}:${game.defeated}:${game.kills}`;
   if (key !== lastHud) {
     lastHud = key;
     $('hearts').textContent = Array.from({ length: 3 }, (_, i) => i < game.player.hp ? '♥' : '♡').join(' ');
@@ -123,7 +121,8 @@ function hud() {
   }
   if (game.phase === 'break') {
     const title = game.wave === 1 ? 'За свою скамейку!' : `Волна ${game.wave - 1} отбита!`;
-    const caption = `Волна ${game.wave} · ${count(game.total)} голубей · ${Math.max(1, Math.ceil(game.breakLeft))}`;
+    const few = [2n, 4n].includes(game.total % 10n) && game.total / 10n % 10n !== 1n;
+    const caption = `Волна ${game.wave} · ${count(game.total)} ${few ? 'голубя' : 'голубей'} · ${Math.max(1, Math.ceil(game.breakLeft))}`;
     if (announcement !== caption) {
       $('announcement').querySelector('strong').textContent = title;
       $('announcement').querySelector('span').textContent = caption;
@@ -161,7 +160,10 @@ window.addEventListener('keydown', () => { if (screen === 'playing') sound.unloc
 function interruptAudio() { pause(); if ($('audio-settings').open) stopPreview(); }
 window.addEventListener('blur', interruptAudio);
 document.addEventListener('visibilitychange', () => { if (document.hidden) interruptAudio(); });
-portrait.addEventListener('change', () => { if (portrait.matches) { interruptAudio(); $('audio-settings').close(); } });
+matchMedia('(orientation: portrait)').addEventListener('change', () => {
+  interruptAudio();
+  $('audio-settings').close();
+});
 new ResizeObserver(() => renderer?.resize()).observe($('game'));
 recordLabel();
 
@@ -171,8 +173,7 @@ function frame(time) {
   last = time;
   if (screen === 'playing') {
     accumulator += dt;
-    const held = input.read();
-    while (accumulator >= 1 / 60) { step(game, held, 1 / 60); accumulator -= 1 / 60; }
+    while (accumulator >= 1 / 60) { step(game, input.read(), 1 / 60); accumulator -= 1 / 60; }
     renderer.effects(game.events);
     for (const event of game.events) {
       if (event.type !== 'over') sound.play(event.type);

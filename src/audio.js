@@ -147,6 +147,30 @@ export class Sound {
     if (type === 'peck') { this.rustle(0.065, 0.23, 2400); this.tone(960 * variation, 0.045, 'triangle', 0.14, 450); }
     if (type === 'hit') { this.rustle(0.085, 0.65, 1450); this.tone(230 * variation, 0.14, 'sine', 0.55, 75); this.tone(700 * variation, 0.055, 'triangle', 0.2, 240); }
     if (type === 'jump') { this.rustle(0.14, 0.16, 1700); this.tone(650, 0.14, 'sine', 0.15, 1450); }
+    if (type === 'block') {
+      this.rustle(0.095, 0.36, 790);
+      this.tone(410, 0.11, 'triangle', 0.38, 165);
+      this.tone(1175, 0.15, 'sine', 0.16, 1030);
+    }
+    if (type === 'kite') {
+      const now = this.context.currentTime;
+      this.tone(1320, 0.15, 'triangle', 0.18, 2090, now);
+      this.tone(2070, 0.46, 'sine', 0.24, 940, now + 0.11);
+      this.tone(2100, 0.35, 'sine', 0.1, 1200, now + 0.12);
+    }
+    if (type === 'swoop') {
+      const now = this.context.currentTime;
+      this.rustle(0.4, 0.19, 3200);
+      this.rustle(0.46, 0.45, 1150, now + 0.26);
+      this.rustle(0.28, 0.52, 550, now + 0.43);
+    }
+    if (type === 'bowl') {
+      const now = this.context.currentTime;
+      this.rustle(0.13, 0.48, 1300);
+      this.tone(360, 0.18, 'triangle', 0.48, 82);
+      this.tone(1046, 0.22, 'sine', 0.18, 990, now + 0.06);
+      this.tone(1568, 0.32, 'sine', 0.14, 1520, now + 0.14);
+    }
     if (type === 'hurt') { this.rustle(0.16, 0.35, 800); this.tone(310, 0.3, 'triangle', 0.42, 90); }
     if (type === 'defeat') { this.rustle(0.32, 0.24, 1900); this.pigeon(0, true); }
     if (type === 'clear' || type === 'wave') {
