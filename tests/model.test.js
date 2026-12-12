@@ -83,6 +83,35 @@ test('a feint retreats once without damage and brings reinforcements from behind
   assert.equal(game.player.hp, 3);
 });
 
+test('a timed jump through a real pincer bowls both birds once without free damage', () => {
+  for (const seed of [1, 1000]) {
+    const game = combat(2, seed);
+    for (let i = 0; i < 500 && !game.enemies.some(e => e.state === 'windup' && e.timer < 0.35); i++) {
+      step(game, {}, 1 / 60);
+    }
+    step(game, { jump: true }, 1 / 60);
+    for (let i = 0; i < 40; i++) step(game, {}, 1 / 60);
+    assert.equal(game.events.filter(e => e.type === 'bowl').length, 1);
+    assert.ok(game.enemies.every(e => e.stun > 1 && e.knockback * e.dir < 0 && e.hp === 2));
+    assert.equal(game.player.hp, 3);
+    assert.equal(game.kills, 0n);
+    for (let i = 0; i < 95; i++) step(game, {}, 1 / 60);
+    assert.ok(game.enemies.every(e => e.stun <= 0 && e.state !== 'dizzy'));
+    assert.equal(game.events.filter(e => e.type === 'bowl').length, 1);
+  }
+});
+
+test('a grounded sparrow is hit, and parallel charges cannot bowl', () => {
+  const game = combat(2, 1);
+  for (let i = 0; i < 460; i++) step(game, {}, 1 / 60);
+  assert.equal(game.player.hp, 2);
+  assert.equal(game.bowling, null);
+  game.player.y = 105;
+  for (const e of game.enemies) Object.assign(e, {state: 'charge', timer: 0.2, dir: 1, x: game.player.x});
+  step(game, {}, 1 / 60);
+  assert.equal(game.bowling, null);
+});
+
 test('two quick pigeons stay behind the train leader from either side', () => {
   for (const seed of [1, 1000]) {
     const game = combat(3, seed);

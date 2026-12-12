@@ -5,6 +5,7 @@ export const TUNING = {
   maxEnemies: 4, spawnInterval: 1.51, rest: 3,
   formationGap: 3.2, formationHint: 5.8, trainSpacing: 140,
   feintRange: 210, feintDuration: 0.58, retreatSpeed: 185,
+  pincerWaitRange: 90, bowlContact: 116, bowlStun: 1.5, bowlRecoil: 420,
 };
 // Delays are relative to the preceding bird. A group can enter from either side.
 export const FORMATIONS = {

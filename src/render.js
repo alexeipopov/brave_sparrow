@@ -1,4 +1,5 @@
-import { WORLD, TUNING } from './config.js';
+import { WORLD } from './config.js';
+import { rigBirds } from './birds.js';
 
 export async function loadArt() {
   const art = {};
@@ -16,6 +17,7 @@ export class Renderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.art = art;
+    this.birds = rigBirds(art);
     this.particles = [];
     this.shake = 0;
     this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -30,9 +32,9 @@ export class Renderer {
   }
   effects(events) {
     for (const event of events) {
-      if (!['hit', 'defeat', 'hurt', 'jump'].includes(event.type)) continue;
+      if (!['hit', 'defeat', 'hurt', 'jump', 'bowl'].includes(event.type)) continue;
       if (event.type === 'hurt') this.shake = 0.18;
-      const count = this.reducedMotion ? 3 : event.type === 'defeat' ? 12 : 7;
+      const count = this.reducedMotion ? 3 : event.type === 'bowl' ? 16 : event.type === 'defeat' ? 12 : 7;
       for (let i = 0; i < count; i++) {
         this.particles.push({
           x: event.x, y: WORLD.ground - event.y, vx: (Math.random() - 0.5) * 250,
@@ -43,21 +45,24 @@ export class Renderer {
     }
     if (this.particles.length > 100) this.particles.splice(0, this.particles.length - 100);
   }
-  bird(image, rect, x, y, width, height, dir, angle = 0, opacity = 1, stretch = 1, tint = '') {
-    const c = this.ctx;
-    c.save();
-    c.globalAlpha = opacity;
-    c.translate(x, WORLD.ground - y);
-    c.scale(dir * stretch, 1 / stretch);
-    c.rotate(angle);
-    if (tint) c.filter = tint;
-    c.drawImage(image, ...rect, -width / 2, -height, width, height);
-    c.restore();
-  }
   shadow(x, y, width) {
     const c = this.ctx;
     c.fillStyle = `rgba(39,40,21,${Math.max(0.04, 0.23 - y / 800)})`;
     c.beginPath(); c.ellipse(x, WORLD.ground - 2, width / 2, 8, 0, 0, Math.PI * 2); c.fill();
+  }
+  dizzyStars(e, time) {
+    const c = this.ctx;
+    c.save();
+    c.translate(e.x, WORLD.ground - 154 * e.scale);
+    c.fillStyle = '#ffdb55'; c.strokeStyle = '#723910'; c.lineWidth = 3;
+    c.font = 'bold 25px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (let i = 0; i < 3; i++) {
+      const angle = i * Math.PI * 2 / 3 + (this.reducedMotion ? 0 : time * 6);
+      const x = 33 * Math.cos(angle), y = 10 * Math.sin(angle);
+      c.strokeText('★', x, y);
+      c.fillText('★', x, y);
+    }
+    c.restore();
   }
   edgeCount(count, side, left) {
     if (!count) return;
@@ -103,23 +108,25 @@ export class Renderer {
       c.beginPath(); c.ellipse(x + Math.sin(game.time + i) * 3, y, 8 + Math.sin(game.time * 1.4 + i) * 4, 1.1, 0, 0, Math.PI * 2); c.stroke();
     }
     if (menu) {
-      const bob = this.reducedMotion ? 0 : Math.sin(game.time * 2) * 3;
       const size = Math.min(parkScale, width * (portrait ? 0.75 : 0.35) / 326);
       c.setTransform(size, 0, 0, size, width * (portrait ? 0.5 : 0.735), (parkScale - size) * WORLD.ground);
       this.shadow(0, 0, 200);
-      this.bird(this.art.sparrow, [320, 104, 1118, 683], 0, bob, 326, 200, -1);
+      this.birds.sparrow(c, game.player, game.time, this.reducedMotion, true);
     } else {
       c.setTransform(scale, 0, 0, scale, (shake - left) * scale, (parkScale - scale) * WORLD.ground);
       let before = 0, after = 0;
       for (const e of game.enemies) {
         if (!e.dead && e.x < left) before++;
         if (!e.dead && e.x > left + this.viewWidth) after++;
-        const bob = e.state === 'walk' && !e.stun && !this.reducedMotion ? Math.abs(Math.sin(game.time * e.speed / 9 + e.id)) * 5 : 0;
-        const hop = e.state === 'feint' && !this.reducedMotion ? 32 * Math.sin(Math.PI * e.timer / TUNING.feintDuration) : 0;
+        if (e.x < left - 175 || e.x > left + this.viewWidth + 175) continue;
         if (!e.dead) this.shadow(e.x, 0, 86 * e.scale);
-        const angle = e.dead ? -0.35 : e.state === 'windup' ? -0.1 : e.state === 'charge' ? 0.16 : e.stun ? -0.15 : 0;
-        const tint = e.flash > 0 ? 'brightness(1.7)' : e.kind === 'quick' ? 'hue-rotate(20deg) saturate(1.1)' : e.kind === 'boss' ? 'saturate(1.3) brightness(.85)' : '';
-        this.bird(this.art.pigeon, [303, 116, 942, 830], e.x, e.y + bob + hop, 146 * e.scale, 129 * e.scale, e.dir, angle, e.dead ? Math.max(0, e.dead / 0.8) : 1, e.kind === 'heavy' ? 1.13 : 1, tint);
+        c.save();
+        if (e.dead) c.globalAlpha = Math.max(0, e.dead / 0.8);
+        if (e.flash > 0) c.filter = 'brightness(1.7)';
+        else if (e.kind === 'quick') c.filter = 'hue-rotate(20deg) saturate(1.1)';
+        else if (e.kind === 'boss') c.filter = 'saturate(1.3) brightness(.85)';
+        const hop = this.birds.pigeon(c, e, this.reducedMotion);
+        c.restore();
         if ((e.state === 'windup' || e.state === 'feint') && !e.dead && e.stun <= 0) {
           const mark = e.state === 'feint' ? '?' : '!';
           const x = Math.max(left + 18, Math.min(left + this.viewWidth - 18, e.x));
@@ -135,13 +142,14 @@ export class Renderer {
           c.fillStyle = '#234b49'; c.fillRect(e.x - 22, y, 44, 5);
           c.fillStyle = '#f5c76b'; c.fillRect(e.x - 22, y, 44 * e.hp / e.maxHp, 5);
         }
+        if (e.state === 'dizzy' && !e.dead) this.dizzyStars(e, game.time);
       }
       const p = game.player;
       this.shadow(p.x, p.y, 93);
-      const bob = p.moving && p.y === 0 && !this.reducedMotion ? Math.abs(Math.sin(game.time * 20)) * 7 : 0;
-      const hit = p.attack > 0 ? Math.sin(p.attack / 0.18 * Math.PI) : 0;
-      const opacity = p.invulnerable > 0 && Math.floor(game.time * 14) % 2 === 0 ? 0.45 : 1;
-      this.bird(this.art.sparrow, [320, 104, 1118, 683], p.x + p.dir * hit * 18, p.y + bob, 170, 104, p.dir, p.y > 0 ? -0.1 : hit * 0.07, opacity, 1 + hit * 0.12);
+      c.save();
+      if (p.invulnerable > 0 && Math.floor(game.time * 14) % 2 === 0) c.globalAlpha = 0.45;
+      this.birds.sparrow(c, p, game.time, this.reducedMotion, false);
+      c.restore();
       if (p.attack > 0) {
         c.strokeStyle = `rgba(255,243,185,${p.attack / 0.18})`; c.lineWidth = 5;
         c.beginPath(); c.ellipse(p.x + p.dir * 91, WORLD.ground - p.y - 67, 22, 13, -0.4 * p.dir, -1.2, 1.2); c.stroke();

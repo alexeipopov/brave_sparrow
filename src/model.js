@@ -12,8 +12,9 @@ export function createGame(seed = 1) {
     phase: 'break', time: 0, wave: 1, completed: 0,
     previous: 2n, total: 3n, spawned: 0n, defeated: 0n, kills: 0n,
     breakLeft: 1.8, spawnTimer: 0.2, nextId: 1, enemies: [], events: [],
-    seed, formation: null, pendingFormation: null,
-    player: { x: WORLD.width / 2, y: 0, vy: 0, dir: 1, hp: 3, cooldown: 0, attack: 0, invulnerable: 0, moving: false },
+    seed, formation: null, pendingFormation: null, bowling: null,
+    player: { x: WORLD.width / 2, y: 0, vy: 0, dir: 1, hp: 3, cooldown: 0, attack: 0, invulnerable: 0,
+      moving: false, distance: 0, landedAt: -1 },
   };
 }
 
@@ -22,7 +23,7 @@ export function spawnEnemy(game, kind, side = 1) {
   const enemy = {
     ...stats, kind, id: game.nextId++, maxHp: stats.hp,
     x: side > 0 ? WORLD.width + 80 : -80, dir: -side, y: 0,
-    state: 'walk', timer: 0, stun: 0, knockback: 0, flash: 0, dead: 0,
+    state: 'walk', timer: 0, stun: 0, knockback: 0, flash: 0, dead: 0, distance: 0,
   };
   game.enemies.push(enemy);
   return enemy;
@@ -77,16 +78,22 @@ function movePlayer(game, input, dt) {
   p.attack = Math.max(0, p.attack - dt);
   p.invulnerable = Math.max(0, p.invulnerable - dt);
   const direction = Number(!!input.right) - Number(!!input.left);
-  p.moving = direction !== 0;
+  const startX = p.x;
   if (direction) p.dir = direction;
   p.x = Math.max(65, Math.min(WORLD.width - 65, p.x + direction * TUNING.speed * dt));
+  p.moving = p.x !== startX;
+  p.distance = p.y === 0 && p.moving ? p.distance + Math.abs(p.x - startX) : 0;
   if (input.jump && p.y === 0) {
     p.vy = TUNING.jump;
     game.events.push({ type: 'jump', x: p.x, y: 0 });
   }
+  const airborne = p.y > 0;
   p.y += p.vy * dt;
   p.vy -= TUNING.gravity * dt;
-  if (p.y <= 0) { p.y = 0; p.vy = 0; }
+  if (p.y <= 0) {
+    if (airborne) p.landedAt = game.time;
+    p.y = 0; p.vy = 0;
+  }
   if (input.attack) peck(game);
 }
 
@@ -101,17 +108,32 @@ function updateEnemy(game, e, dt) {
   if (e.state === 'walk') {
     e.dir = Math.sign(delta) || e.dir;
     // Keep the train in line until the leader attacks or the player jumps behind it.
+    let stride = e.speed * dt;
     if (e.follow) {
       if (e.follow.hp <= 0 || e.follow.state !== 'walk' || e.follow.dir !== e.dir) e.follow = null;
-      else if ((e.follow.x - e.x) * e.dir < TUNING.trainSpacing) return;
+      else stride = Math.min(stride, Math.max(0, (e.follow.x - e.x) * e.dir - TUNING.trainSpacing));
     }
     if (e.decoy && Math.abs(delta) <= TUNING.feintRange) {
       e.decoy = false;
       e.state = 'feint'; e.timer = TUNING.feintDuration;
       return;
     }
-    if (Math.abs(delta) > 118 * e.scale) e.x += e.dir * e.speed * dt;
-    else { e.state = 'windup'; e.timer = e.windup; }
+    const reach = 118 * e.scale;
+    if (Math.abs(delta) > reach) {
+      e.x += e.dir * stride;
+      e.distance += stride;
+    }
+    else {
+      // Only a close pincer synchronizes. Breaking out to one side splits the pair.
+      if (e.pincer) {
+        const partner = game.enemies.find(other => other !== e && other.pincer === e.pincer && !other.dead);
+        if (partner?.state === 'walk' && !partner.stun) {
+          const gap = (partner.x - game.player.x) * e.dir - reach;
+          if (gap > 0 && gap <= TUNING.pincerWaitRange) return;
+        }
+      }
+      e.state = 'windup'; e.timer = e.windup;
+    }
   } else if (e.state === 'feint') {
     e.x -= e.dir * TUNING.retreatSpeed * dt;
     e.timer -= dt;
@@ -127,6 +149,28 @@ function updateEnemy(game, e, dt) {
   } else {
     e.timer -= dt;
     if (e.timer <= 0) e.state = 'walk';
+  }
+}
+
+function bowl(game) {
+  const p = game.player;
+  if (p.y <= 0 || game.phase !== 'combat') return;
+  for (const left of game.enemies) {
+    if (left.dead || left.stun > 0 || left.state !== 'charge' || left.dir !== 1) continue;
+    for (const right of game.enemies) {
+      if (right.dead || right.stun > 0 || right.state !== 'charge' || right.dir !== -1) continue;
+      const gap = right.x - left.x;
+      if (gap < 0 || gap > TUNING.bowlContact * (left.scale + right.scale) / 2) continue;
+      if (p.y < 67 * Math.max(left.scale, right.scale) || p.x < left.x - 45 || p.x > right.x + 45) continue;
+      for (const e of [left, right]) {
+        e.state = 'dizzy'; e.timer = 0; e.stun = TUNING.bowlStun;
+        e.knockback = -e.dir * TUNING.bowlRecoil;
+      }
+      const x = (left.x + right.x) / 2;
+      game.bowling = { x, time: game.time };
+      game.events.push({ type: 'bowl', x, y: 92 });
+      break;
+    }
   }
 }
 
@@ -174,6 +218,7 @@ function spawnNext(game, dt) {
   const birds = FORMATIONS[group.name];
   const member = birds[group.index++];
   const enemy = spawnEnemy(game, member.kind, member.opposite ? -group.side : group.side);
+  if (group.name === 'pincers') enemy.pincer = group;
   if (member.speed) enemy.speed = member.speed;
   if (member.decoy) enemy.decoy = true;
   if (member.follow) enemy.follow = game.enemies.find(e => e.id === enemy.id - 1);
@@ -197,6 +242,7 @@ export function step(game, input, dt) {
     if (game.phase === 'over') break;
     updateEnemy(game, e, dt);
   }
+  bowl(game);
   // A knocked-back pigeon briefly disrupts the next one, without multiplying damage.
   for (const e of game.enemies) {
     if (e.dead || Math.abs(e.knockback) < 130) continue;

@@ -19,13 +19,61 @@
         <span id="wave">ВОЛНА 1</span><div class="wave-track"><i id="progress"></i></div><small id="remaining">3 голубя</small>
         <div id="maneuver" role="status" hidden></div>
       </div>
-      <div class="hud-right"><span class="score" title="Побеждено голубей"><span aria-hidden="true">✦</span> <b id="score">0</b></span><button id="sound" class="round-small" aria-label="Выключить звук" title="Звук">♫</button><button id="pause" class="round-small" aria-label="Пауза" title="Пауза (Esc)">Ⅱ</button></div>
+      <div class="hud-right">
+        <span class="score" title="Побеждено голубей"><span aria-hidden="true">✦</span> <b id="score">0</b></span>
+        <button id="sound" class="round-small" aria-label="Выключить звук" title="Звук">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M3 11H9L16 5Q18 4 18 7V25Q18 28 16 27L9 21H3Q2 21 2 19V13Q2 11 3 11" fill="currentColor"/>
+            <g stroke="currentColor" fill="none" stroke-width="3" stroke-linecap="round">
+              <path class="waves" d="M22 11Q26 16 22 21M26 7Q33 16 26 25"/>
+              <path class="mute" d="M22 12L29 20M29 12L22 20"/>
+            </g>
+          </svg>
+        </button>
+        <button id="pause" class="round-small" aria-label="Пауза" title="Пауза (Esc)">
+          <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="7" height="22" rx="2.5"/><rect x="19" y="5" width="7" height="22" rx="2.5"/></svg>
+        </button>
+      </div>
     </header>
     <div id="announcement" aria-live="polite" hidden><strong></strong><span></span></div>
     <div id="controls" hidden>
-      <div class="move-controls"><button class="control move" data-action="left" aria-label="Двигаться влево"><span aria-hidden="true">←</span></button><button class="control move" data-action="right" aria-label="Двигаться вправо"><span aria-hidden="true">→</span></button></div>
+      <div class="move-controls">
+        <button class="control move" data-action="left" aria-label="Двигаться влево">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <g id="arrow" stroke-linejoin="round">
+              <path fill="#fff3cd" stroke="#113c39" stroke-width="4" d="M6 29L30 8Q35 5 35 12V21H54Q59 21 59 26V38Q59 43 54 43H35V52Q35 59 30 56L6 35Q3 32 6 29Z"/>
+              <path fill="#e5b97c" d="M7 33L32 49V55ZM35 37L57 34V38Q57 41 54 41H35Z"/>
+            </g>
+          </svg>
+        </button>
+        <button class="control move" data-action="right" aria-label="Двигаться вправо">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><use href="#arrow" transform="translate(64 0) scale(-1 1)"/></svg>
+        </button>
+      </div>
       <div class="keyboard-hint">A / D — движение <span>·</span> ПРОБЕЛ — прыжок <span>·</span> J — клюв</div>
-      <div class="action-controls"><button class="control jump" data-action="jump" aria-label="Прыжок"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 31C11 19 18 13 33 7L28 24L20 20L14 32Z"/><path d="M12 15L17 10M6 21L10 17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><small>ПРЫЖОК</small></button><button class="control peck" data-action="attack" aria-label="Удар клювом"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 32L11 16Q16 4 26 12L36 22L23 21L29 27L18 26Z"/><circle cx="22" cy="15" r="2" fill="#8b5619"/></svg><small>КЛЮВ</small></button></div>
+      <div class="action-controls">
+        <button class="control jump" data-action="jump" aria-label="Прыжок" title="Прыжок">
+          <svg viewBox="0 0 72 72" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M11 49Q8 37 22 30C36 24 48 24 59 9Q64 5 64 13Q64 26 50 34Q64 27 60 36Q56 44 43 47Q54 46 48 53Q37 64 20 57Z" fill="#fff7d9" stroke="#12394b" stroke-width="4"/>
+            <path d="M14 48Q24 35 44 32Q28 40 27 47L40 44L28 50L40 51Q24 61 14 48" fill="#a2d9de"/>
+            <path d="M50 34L38 38M43 47L36 48" stroke="#174257" stroke-width="2.8"/>
+            <path d="M10 28L19 17L29 21M8 18L18 7L28 11" stroke="#fff3bd" stroke-width="4.5" fill="none"/>
+          </svg>
+        </button>
+        <button class="control peck" data-action="attack" aria-label="Удар клювом" title="Клюв">
+          <svg viewBox="0 0 80 80" aria-hidden="true" stroke="#492718" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 49Q15 35 11 30L18 32Q20 18 34 16Q51 13 56 33L52 51Q50 64 33 65Q17 65 9 49Z" fill="#ad562b" stroke-width="4"/>
+            <path d="M14 50Q26 49 31 33Q40 26 54 38L49 54Q40 73 14 50" fill="#fff3d3" stroke="none"/>
+            <path d="M22 31Q25 23 43 20Q30 18 22 31" fill="#f3a652" stroke="none"/>
+            <path d="M31 31Q29 44 39 45Q48 46 50 36Z" fill="white" stroke-width="2.8"/>
+            <circle cx="42" cy="38" r="5" fill="#28160e"/><circle cx="44" cy="36" r="1.7" fill="white" stroke="none"/>
+            <path d="M27 27L51 36" stroke-width="5"/>
+            <path d="M46 47L54 35Q63 34 73 45L53 54Z" fill="#ffb434" stroke-width="3.6"/>
+            <path d="M48 47L70 45" stroke-width="2.6"/>
+            <path d="M60 26L64 17M67 31L75 27" stroke-width="4"/>
+          </svg>
+        </button>
+      </div>
     </div>
     <section id="menu" class="menu-screen">
       <button id="menu-audio" class="audio-open" aria-haspopup="dialog">♫ Звук и музыка</button>

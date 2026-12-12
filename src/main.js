@@ -52,7 +52,6 @@ function stopPreview() { previewRequest++; musicPreview = false; sound.setPlayin
 function openAudio() { audioLabels(); $('audio-settings').showModal(); }
 function toggleSound() {
   sound.unlock(); const enabled = sound.toggle();
-  $('sound').textContent = enabled ? '♫' : '♪̸';
   $('sound').setAttribute('aria-label', enabled ? 'Выключить звук' : 'Включить звук');
   $('sound').setAttribute('aria-pressed', String(enabled));
 }
@@ -112,11 +111,18 @@ function gameOver() {
 }
 function hud() {
   const group = game.formation;
-  const hint = group && game.time - group.started < TUNING.formationHint ? group.name : '';
+  let hint = group && game.time - group.started < TUNING.formationHint ? group.name : '';
+  const windingUp = e => e.pincer && e.state === 'windup' && e.timer <= 0.43 && !e.stun && !e.dead;
+  if (game.enemies.some(e => windingUp(e) && game.enemies.some(other =>
+    windingUp(other) && other.pincer === e.pincer && other.dir !== e.dir))) hint = 'jump';
+  if (game.bowling && game.time - game.bowling.time < 1.15 && game.phase === 'combat') hint = 'bowl';
   const key = `${game.player.hp}:${game.wave}:${game.defeated}:${game.kills}:${game.phase}:${hint}:${group?.side}`;
   if (key !== lastHud) {
     lastHud = key;
     $('maneuver').hidden = !hint;
+    $('maneuver').classList.toggle('highlight', hint === 'jump' || hint === 'bowl');
+    if (hint === 'jump') $('maneuver').textContent = '↑ Прыгай!';
+    if (hint === 'bowl') $('maneuver').textContent = '✦ Боулинг! ✦';
     if (hint === 'pincers') $('maneuver').textContent = '→ Клещи ←';
     if (hint === 'train') $('maneuver').textContent = group.side < 0 ? 'Паровоз слева →' : '← Паровоз справа';
     if (hint === 'feint') $('maneuver').textContent = 'Ложный заход';
@@ -180,8 +186,7 @@ function frame(time) {
   last = time;
   if (screen === 'playing') {
     accumulator += dt;
-    const held = input.read();
-    while (accumulator >= 1 / 60) { step(game, held, 1 / 60); accumulator -= 1 / 60; }
+    while (accumulator >= 1 / 60) { step(game, input.read(), 1 / 60); accumulator -= 1 / 60; }
     renderer.effects(game.events);
     for (const event of game.events) {
       if (event.type !== 'over') sound.play(event.type);
