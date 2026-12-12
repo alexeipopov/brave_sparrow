@@ -41,9 +41,10 @@ function paint(c, index) {
     c.fillRect(0, scene * .875, w, scene * .125);
   }
   const number = far && index ? index + 4 : index;
-  const scale = combat ? Math.min(w / (far ? 525 : 465), scene / 252)
-    : Math.min(w / (far ? 313 : 263), scene / (far ? 212 : 226));
-  const center = far ? (combat ? 141 : 39) : (combat ? 111 : 12);
+  const wide = far || index === 0;
+  const scale = combat ? Math.min(w / (wide ? 525 : 465), scene / 252)
+    : Math.min(w / (wide ? 313 : 263), scene / (wide ? 212 : 226));
+  const center = wide ? (combat ? 141 : 39) : (combat ? 111 : 12);
   c.translate(w * .5 - scale * center, scene * (combat ? .81 : .87));
   c.scale(scale, scale);
   draw(c, number, t, combat);

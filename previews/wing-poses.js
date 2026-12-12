@@ -254,8 +254,8 @@ export function studies(art) {
     c.restore();
     if(!versus) return;
     c.save();
-    const contact=which>=5 ? shields[which-5].contact : [59,62,56,99,110][which];
-    const start=which>=5 ? 294 : 233;
+    const contact=which>=5 ? shields[which-5].contact : [122,62,56,99,110][which];
+    const start=which===0 || which>=5 ? 294 : 233;
     const x=start-(start-102-contact)*(smooth((t-1.04)/.45)-smooth((t-1.51)/.51));
     c.fillStyle='#35301e32'; c.beginPath();c.ellipse(x,-1,48,7,0,0,Math.PI*2);c.fill();
     c.translate(0,-WORLD.ground);

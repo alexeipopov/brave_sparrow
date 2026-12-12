@@ -1,4 +1,4 @@
-import { WORLD } from './config.js';
+import { TUNING, WORLD } from './config.js';
 import { rigBirds } from './birds.js';
 import { drawKite, kiteShadow } from './kite.js';
 
@@ -11,6 +11,26 @@ export async function loadArt() {
     art[name] = image;
   }));
   return art;
+}
+
+// The upright wing projects 62 world units beyond the breast. Make room
+// for it in the drawn row, releasing the stance as the sparrow jumps past.
+function guardStance(enemy, game) {
+  let offset = 0;
+  for (const guard of game.enemies) {
+    if (!guard.wing || guard.dir !== enemy.dir) continue;
+    const behind = (guard.x - enemy.x) * guard.dir;
+    if (behind < 0 || (guard !== enemy && (enemy.state !== 'walk' || enemy.dead || enemy.stun))) continue;
+    const gap = (game.player.x - guard.x) * guard.dir;
+    const approach = guard.state === 'walk'
+      ? (TUNING.guardRange - gap) / (TUNING.guardRange - TUNING.guardStop) : 1;
+    const brace = Math.min(guard.wing, approach, gap / TUNING.guardStop);
+    // Let trailing birds take up the extra space progressively.
+    const slack = Math.max(0, behind - TUNING.flockSpacing) * 0.25;
+    offset = Math.max(offset, 62 * brace - slack);
+  }
+  if (!offset) return enemy;
+  return { ...enemy, x: enemy.x - enemy.dir * offset, distance: Math.max(0, enemy.distance - offset) };
 }
 
 export class Renderer {
@@ -117,7 +137,8 @@ export class Renderer {
       c.setTransform(scale, 0, 0, scale, (shake - left) * scale, (parkScale - scale) * WORLD.ground);
       if (game.kite) kiteShadow(c, game.kite);
       let before = 0, after = 0;
-      for (const e of game.enemies) {
+      for (const enemy of game.enemies) {
+        const e = guardStance(enemy, game);
         if (!e.dead && e.x < left) before++;
         if (!e.dead && e.x > left + this.viewWidth) after++;
         if (e.x < left - 175 || e.x > left + this.viewWidth + 175) continue;

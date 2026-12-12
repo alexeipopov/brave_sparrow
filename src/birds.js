@@ -48,58 +48,44 @@ function pigeonLeg(c, toes, phase, walking, far, bob, tuck) {
   leg(c, toes, far ? 694 : 872, 758 + bob, x, y, 0.4 * Math.sin(cycle * swing) + tuck * 0.55, far);
 }
 
-// Separate the near wing at its painted outline. The tail and flank underneath
-// stay on the torso as the shoulder rolls forward and the primaries lift.
+// The far wrist swings out from behind the breast. The near wing stays
+// painted on the body for the whole motion, including the recoil.
 function makeWingGuard(image) {
   const edge = 'M338 670Q339 660 381 646L488 617Q534 596 568 578L644 511Q762 407 807 404Q849 394 876 416Q956 436 960 512Q952 592 870 645Q769 727 631 726Q479 730 365 694Q337 685 338 670Z';
   const wing = part(image, 330, 392, 641, 347, edge);
-  const primary = part(image, 330, 485, 372, 244,
-    'M340 671Q343 657 478 623L562 582L684 495L690 686Q600 728 385 700Q334 686 340 671Z');
-  const plumage = part(image, 670, 432, 256, 200,
-    'M683 521Q735 453 811 438Q872 432 919 500Q939 556 878 581Q858 603 817 591Q756 650 725 600Q671 607 683 521Z');
-  const leadingEdge = new Path2D('M807 404Q849 394 876 416Q956 436 960 512Q952 592 870 645Q769 727 631 726');
-  const glint = new Path2D('M717 691Q904 622 930 507Q939 668 717 691Z');
-  const tail = new Path2D('M316 750Q362 719 456 680L613 600L745 662Q594 738 389 768Q295 784 316 750Z');
-  const shaft = new Path2D('M327 752Q525 699 599 651Q553 705 327 752M360 789L564 720Q535 754 360 789');
-  const flank = new Path2D('M501 656Q532 567 610 509Q722 419 817 392Q893 395 964 463Q1002 579 919 680Q849 755 712 768Q549 766 501 656Z');
-  const back = new Path2D('M546 718Q477 682 518 615Q550 542 650 476Q751 410 818 392');
-  const down = new Path2D('M534 625Q552 608 599 569L570 620Q602 605 659 550Q622 625 551 640L576 613M612 670Q646 664 709 609Q686 666 612 670M599 724Q650 728 711 687Q675 735 599 724M748 686Q806 654 840 592Q811 685 748 686M765 729Q811 716 890 649Q852 713 765 729');
-  return (c, e, lift, reduced) => {
+  const outline = new Path2D(edge);
+  const leadingEdge = new Path2D('M356 656L488 617Q534 596 568 578L644 511Q762 407 807 404Q849 394 876 416');
+  const arm = new Path2D('M-300 -153Q-178 -155 -60 -116Q80 -71 44 67Q-12 173 -182 129L-304 76Z');
+  const feathers = new Path2D('M-250 85Q-137 113 -81 26Q-125 67 -153 53Q-105 49 -82 -12Q-149 14 -132 -40Q-207 3 -261 -95Z');
+  const barbs = new Path2D('M-223 96Q-109 109 -98 42M-214 67Q-123 68 -95 -36M-172 24Q-150 17 -143 -34');
+  const rim = new Path2D('M-200 -132Q-134 -136 -58 -100Q-95 -103 -150 -107Q-173 -73 -208 -63Z');
+  return (c, lift, beat, flash, reduced) => {
+    const sweep = Math.sin(Math.PI * lift);
+    const reach = lift + 0.18 * sweep;
+    const recoil = reduced ? 0 : Math.sin(Math.PI * flash);
     c.save();
-    c.lineJoin = 'round';
-    c.lineWidth = 10; c.strokeStyle = '#13141c';
-    c.fillStyle = '#454b61'; c.fill(tail); c.stroke(tail);
-    c.fillStyle = '#22283e'; c.fill(shaft);
-    const side = c.createLinearGradient(755, 408, 697, 762);
-    side.addColorStop(0, '#989bad'); side.addColorStop(0.5, '#787d90'); side.addColorStop(1, '#52586c');
-    c.fillStyle = side; c.fill(flank); c.stroke(back);
+    c.beginPath(); c.rect(980, 0, 850, 951); c.clip();
+    c.translate(859 + 463 * reach + 36 * sweep - 82 * recoil, 519 + 55 * lift + 51 * sweep + 6 * beat * lift);
+    c.rotate(0.014 * beat + 0.16 * recoil);
+    c.lineJoin = 'round'; c.lineCap = 'round';
     c.save();
-    c.clip(flank);
-    c.globalAlpha *= 0.21;
-    c.translate(-72, 81);
-    plumage(c);
-    c.translate(-72, -84);
-    plumage(c);
+    c.scale(0.44 + 0.56 * reach, 0.75 + 0.25 * reach);
+    const shade = c.createLinearGradient(-175, -110, -54, 120);
+    shade.addColorStop(0, '#474e64'); shade.addColorStop(0.5, '#88899b'); shade.addColorStop(1, '#41445b');
+    c.fillStyle = shade; c.fill(arm);
+    c.strokeStyle = '#16161d'; c.lineWidth = 11; c.stroke(arm);
+    c.fillStyle = '#585e77'; c.fill(feathers);
+    c.strokeStyle = '#2c324aa3'; c.lineWidth = 7; c.stroke(barbs);
+    c.fillStyle = '#b0afc24f'; c.fill(rim);
     c.restore();
-    c.fillStyle = '#474a6144'; c.fill(down);
-    const flash = e.block / TUNING.blockFlash;
-    const recoil = reduced ? 0 : flash;
-    c.translate(826 + lift * 235 - recoil * 38, 536 - lift * 14);
-    c.rotate(lift * 1.44 - 0.11 * recoil);
-    c.scale(1, 1 + lift * 0.27);
+    c.rotate(2.2 * lift + 0.43 * sweep);
+    c.scale(0.93 * (1 - 0.57 * sweep), 0.97);
     c.translate(-826, -536);
-    for (const spread of [-0.41, -0.26, -0.13, 0.17, 0.31]) {
-      c.save();
-      pivot(c, 685, 547, spread * lift);
-      primary(c);
-      c.restore();
-    }
     wing(c);
-    c.lineWidth = 9; c.strokeStyle = '#15141c'; c.stroke(leadingEdge);
+    c.strokeStyle = '#16161d'; c.lineWidth = 9; c.stroke(outline);
     if (flash > 0) {
       c.globalAlpha *= flash;
-      c.fillStyle = '#faffff'; c.fill(glint);
-      c.lineWidth = 14; c.strokeStyle = '#b7f5ff'; c.stroke(leadingEdge);
+      c.strokeStyle = '#b7f5ff'; c.lineWidth = 15; c.stroke(leadingEdge);
     }
     c.restore();
   };
@@ -109,7 +95,6 @@ function makePigeon(image) {
   const wingGuard = makeWingGuard(image);
   const chest = 'H815L848 369Q889 414 961 407Q1003 446 1065 431L1129 448L1160 468V838H922L904 820Q880 842 822 824L804 795H722L671 824L650 822L632 824L613 815H300Z';
   const body = part(image, 300, 335, 860, 502, 'M300 335' + chest);
-  const torso = part(image, 300, 335, 860, 502, 'M300 744L475 676L562 635L744 465L800 335' + chest);
   const head = part(image, 849, 112, 400, 279,
     'M849 112H1249V328H1100Q1060 357 1016 335Q996 374 974 356Q957 384 934 360Q903 371 868 329Z');
   const claws = part(image, 544, 869, 221, 78);
@@ -131,7 +116,7 @@ function makePigeon(image) {
     // Hold the gaze in world space, then catch up in the second half of a step.
     const thrust = walk ? 190 * (0.27 - beat + ease(clamp((beat - 0.54) / 0.46))) : 0;
     const lift = reduced ? Math.round(e.wing || 0) : ease(e.wing || 0);
-    const dx = thrust - 42 * wind + 53 * charge + lift * 32;
+    const dx = thrust - 42 * wind + 53 * charge;
     const dy = -bob * 0.7 - 14 * Math.sin(Math.PI * beat) + 35 * wind + (dizzy ? 40 : 0);
     c.save();
     c.translate(e.x, WORLD.ground - e.y - 32 * hop);
@@ -141,6 +126,7 @@ function makePigeon(image) {
     pigeonLeg(c, toes, phase, walk, false, bob, tuck);
     c.translate(0, bob);
     pivot(c, 776, 768, roll);
+    if (lift) wingGuard(c, lift, Math.sin(Math.PI * beat), e.block / TUNING.blockFlash, reduced);
     // A flexible strip of neck plumage bridges the rigid skull and breast.
     c.beginPath();
     c.moveTo(911 + dx, 262 + dy);
@@ -156,13 +142,11 @@ function makePigeon(image) {
     c.translate(dx, dy);
     head(c);
     c.restore();
-    if (lift) torso(c);
-    else body(c);
+    body(c);
     c.save();
     c.translate(dx * 0.18, dy * 0.1);
     c.fillStyle = '#5494958a'; c.fill(collar);
     c.restore();
-    if (lift) wingGuard(c, e, lift, reduced);
     c.restore();
     return hop * 32;
   };
