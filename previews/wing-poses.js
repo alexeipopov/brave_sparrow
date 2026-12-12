@@ -51,7 +51,7 @@ function pigeonLayers(image) {
 const vane = 'M0 -0.62 C0.32 -1.02 .65 -1.14 .949 -.36 Q1.049 -.02 .947 .41 C.84 .91 .38 1.12 0 .63Z';
 const light = 'M.12 -.53Q.59 -1.15 .947 -.16Q.69 -.74 .12 -.53Z';
 const barb = 'M.27 .03Q.71 -.13 .937 .06Q.71 -.024 .27 .12Z';
-const bands = [[0,'#72778c'],[.32,'#b3b4c7'],[.44,'#c8c8d2'],[.455,'#54586d'],[.565,'#33384d'],[.58,'#b3b1c1'],[.673,'#e1dae1'],[.68,'#40455e'],[.95,'#626780'],[1,'#515770']];
+const bands = [[0,'#72778c'],[.32,'#a2a3b6'],[.42,'#979bb0'],[.47,'#54586d'],[.55,'#363a50'],[.60,'#999aaf'],[.67,'#b6b5c5'],[.70,'#40455e'],[.95,'#626780'],[1,'#515770']];
 function feather(c, x,y, angle, length, radius, outside) {
   c.save();
   c.translate(x,y); c.rotate(angle); c.scale(length,radius);
@@ -187,11 +187,26 @@ export function studies(art) {
     c.restore();
     if(!versus) return;
     c.save();
-    const x=195-43*smooth((t-1.04)/.5)+43*smooth((t-1.55)/.56);
+    const contact=[59,62,56,99,110][which];
+    const x=233-(131-contact)*(smooth((t-1.04)/.45)-smooth((t-1.51)/.51));
     c.fillStyle='#35301e32'; c.beginPath();c.ellipse(x,-1,48,7,0,0,Math.PI*2);c.fill();
     c.translate(0,-WORLD.ground);
     original.sparrow(c,{x,y:0,dir:-1,attack:t>=1.38 && t<=1.56?1.56-t:0,landedAt:-1,distance:0,vy:0},t,false,false);
     c.restore();
+    if(impact>0 && impact<1) {
+      c.save();
+      c.translate(contact,-54);
+      c.globalAlpha=flash;
+      for(let i=0;i<6;i++){
+        c.rotate(cycle/6);
+        c.save();
+        c.translate(25*impact,0);
+        c.scale(i%2?1:.7,1);
+        brush(c,'M1 0L6 -3L19 0L6 3Z','#f0ffff',1.5,'#61bacc');
+        c.restore();
+      }
+      c.restore();
+    }
   };
 }
 
