@@ -13,6 +13,7 @@
     header, footer, nav { display: flex; align-items: center; gap: .55rem }
     header { justify-content: space-between; margin-bottom: 14px }
     h1 { margin: 0; font: bold clamp(24px, 3.2vw, 36px) Georgia, serif }
+    #other { font: bold 15px system-ui, sans-serif; color: #ffce73; margin-left: .5em; vertical-align: middle }
     button { font: 650 15px system-ui, sans-serif; color: inherit; background: #235452; border: 0;
       padding: 0 16px; border-radius: 12px; min-height: 44px; cursor: pointer; touch-action: manipulation }
     button:hover { background: #326965 }
@@ -64,7 +65,7 @@
 <body>
   <main>
     <header>
-      <h1>Крыло Пузатого</h1>
+      <h1>Крыло Пузатого <a id="other" href="?far">№ 5–8</a></h1>
       <nav aria-label="Ракурс">
         <button id="solo" aria-pressed="true">Крупно</button>
         <button id="combat" aria-pressed="false">В бою</button>

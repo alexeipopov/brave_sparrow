@@ -3,8 +3,15 @@ import { studies } from './wing-poses.js';
 
 const art = await loadArt();
 const draw = studies(art);
-const names = ['Сейчас в игре', 'Боком', 'Высокое крыло', 'Навстречу', 'Два крыла'];
+const far = new URLSearchParams(location.search).has('far');
+const names = far
+  ? ['Сейчас в игре', 'Вертикаль', 'Полукруг', 'Перья вниз', 'Высокий блок']
+  : ['Сейчас в игре', 'Боком', 'Высокое крыло', 'Навстречу', 'Два крыла'];
 const $ = id => document.getElementById(id);
+if (far) {
+  $('other').textContent = '№ 1–4';
+  $('other').href = './wings.html';
+}
 const grid = $('grid');
 let focus = null, combat = false, rate = 1, t = 1.05;
 let running = !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -33,10 +40,13 @@ function paint(c, index) {
     c.fillStyle = '#f9e3bc';
     c.fillRect(0, scene * .875, w, scene * .125);
   }
-  const scale = combat ? Math.min(w / 465, scene / 252) : Math.min(w / 263, scene / 226);
-  c.translate(w * .5 - scale * (combat ? 111 : 12), scene * (combat ? .81 : .87));
+  const number = far && index ? index + 4 : index;
+  const scale = combat ? Math.min(w / (far ? 525 : 465), scene / 252)
+    : Math.min(w / (far ? 313 : 263), scene / (far ? 212 : 226));
+  const center = far ? (combat ? 141 : 39) : (combat ? 111 : 12);
+  c.translate(w * .5 - scale * center, scene * (combat ? .81 : .87));
   c.scale(scale, scale);
-  draw(c, index, t, combat);
+  draw(c, number, t, combat);
   c.restore();
 
   c.fillStyle = '#fff4da';
@@ -53,7 +63,7 @@ function paint(c, index) {
     c.arc(x, 0, label * .34, 0, Math.PI * 2);
     c.fill();
     c.fillStyle = '#ffe5a0';
-    c.fillText(index, x, 0);
+    c.fillText(number, x, 0);
   }
   c.resetTransform();
 }

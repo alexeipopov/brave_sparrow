@@ -170,6 +170,63 @@ function pose(c,art,which,lift,flash,beat) {
   c.restore();
 }
 
+// The far shoulder is behind the breast. The wrist leads the turn and the
+// primaries open independently as they come into view beyond the beak.
+const shields = [
+  {wrist:[1322,574], turn:2.20, size:[.93,.97], contact:127},
+  {wrist:[1120,542], contact:143, tips:[
+    [1534,348,58],[1567,432,64],[1547,519,68],[1504,598,73],
+    [1442,671,79],[1366,731,81],[1272,773,80],[1167,787,72],
+  ]},
+  {wrist:[1222,488], turn:-1.36, size:[.78,1.14], contact:129},
+  {wrist:[1214,635], contact:151, tips:[
+    [1453,56,66],[1534,76,71],[1605,127,73],[1651,201,77],
+    [1621,308,80],[1627,422,92],[1605,536,98],[1559,642,94],
+    [1490,738,91],[1390,800,88],[1274,832,91],[1159,814,73],
+  ]},
+];
+function shield(c,parts,id,lift,flash,beat) {
+  if (!lift) return;
+  const {wrist:[x,y],turn,size,tips}=shields[id];
+  const sweep=Math.sin(Math.PI*lift);
+  const reach=lift+.18*sweep;
+  const wx=859+(x-859)*reach-32*flash+(id===0?36*sweep:0);
+  const wy=519+(y-519)*lift+(id===2?0:51)*sweep+6*beat*lift;
+  c.save();
+  // Keep the hidden elbow behind the torso throughout the turn.
+  c.beginPath();c.rect(980,0,850,951);c.clip();
+  c.translate(wx,wy);
+  c.rotate((id===2?-1:1)*(.014*beat+.056*flash));
+  // Where the arm meets the body, the upper coverts are in deep shade.
+  c.save();
+  c.scale(.44+reach*.56,(id===2 ? .71 : 1)*(.75+.25*reach));
+  brush(c,'M-300 -153 Q-178 -155 -60 -116 Q80 -71 44 67 Q-12 173 -182 129 L-304 76Z',
+    gradient(c,-175,-110,-54,120,'#474e64','#88899b','#41445b'),11);
+  brush(c,'M-250 85 Q-137 113 -81 26 Q-125 67 -153 53 Q-105 49 -82 -12 Q-149 14 -132 -40 Q-207 3 -261 -95Z','#585e77');
+  brush(c,'M-223 96 Q-109 109 -98 42 M-214 67 Q-123 68 -95 -36 M-172 24 Q-150 17 -143 -34',null,7,'#2c324aa3');
+  brush(c,'M-200 -132Q-134 -136 -58 -100 Q-95 -103 -150 -107 Q-173 -73 -208 -63Z','#b0afc24f');
+  c.restore();
+  if(turn) {
+    const angle=turn*lift+(id===0 ? .43 : .23)*sweep;
+    const scale=size[0]*(1-.57*sweep);
+    folded(c,parts,0,0,angle,scale,size[1],0);
+  } else {
+    const fan=[];
+    for(let i=0;i<tips.length;i++) {
+      const [tx,ty,r]=tips[i], k=i/(tips.length-1);
+      const rootX=-30*k,rootY=-60+98*k;
+      const dx=tx-x-rootX,dy=ty-y-rootY;
+      const spread=lift-.15*k*sweep;
+      const angle=Math.atan2(dy,dx)*spread + .22*(1-spread);
+      const length=Math.hypot(dx,dy)*spread + 80*(1-spread);
+      fan.push([rootX,rootY,angle,length,32+(r-32)*lift]);
+    }
+    row(c,fan);
+    cap(c,parts,-33,0,Math.PI+(id===1 ? .57 : 0),.28+.72*lift,.36+.68*lift,0);
+  }
+  c.restore();
+}
+
 export function studies(art) {
   const parts=pigeonLayers(art.pigeon);
   const original=rigBirds(art);
@@ -187,13 +244,19 @@ export function studies(art) {
       original.pigeon(c,{x:0,y:0,dir:1,kind:'heavy',id:1,state:'windup',scale:1.18,wing:raise,block:flash*TUNING.blockFlash,timer:.5,windup:.85},false);
     }else{
       c.scale(146/942*1.18*1.13,129/830*1.18);c.translate(-774,-941);
-      pose(c,parts,which,lift,flash,beat);
+      if (which>=5) {
+        shield(c,parts,which-5,lift,flash,beat);
+        c.drawImage(art.pigeon,0,0);
+      } else {
+        pose(c,parts,which,lift,flash,beat);
+      }
     }
     c.restore();
     if(!versus) return;
     c.save();
-    const contact=[59,62,56,99,110][which];
-    const x=233-(131-contact)*(smooth((t-1.04)/.45)-smooth((t-1.51)/.51));
+    const contact=which>=5 ? shields[which-5].contact : [59,62,56,99,110][which];
+    const start=which>=5 ? 294 : 233;
+    const x=start-(start-102-contact)*(smooth((t-1.04)/.45)-smooth((t-1.51)/.51));
     c.fillStyle='#35301e32'; c.beginPath();c.ellipse(x,-1,48,7,0,0,Math.PI*2);c.fill();
     c.translate(0,-WORLD.ground);
     original.sparrow(c,{x,y:0,dir:-1,attack:t>=1.38 && t<=1.56?1.56-t:0,landedAt:-1,distance:0,vy:0},t,false,false);
